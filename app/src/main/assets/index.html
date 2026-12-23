@@ -901,10 +901,16 @@ window.AN=AN;window.anRender=()=>anRender();
 function rng(){const z=AN.zoom||[0,AN.len];return[Math.max(0,z[0]-60),Math.min(AN.len,z[1]+60)]}
 /* ---------- pista: bordes calibrados o aproximados ---------- */
 const EK=t=>"re25edge_"+t,getE=t=>{try{return JSON.parse(localStorage.getItem(EK(t))||"{}")}catch(e){return{}}},setE=(t,o)=>{try{localStorage.setItem(EK(t),JSON.stringify(o))}catch(e){}};
-window.AN_edge=(side)=>{const e=getE(AN.track);if(side=="clear"){setE(AN.track,{w:e.w});toast("Bordes de pista borrados")}else{e[side]=AN.a;setE(AN.track,e);toast(side=="L"?"Vuelta marcada como borde izquierdo":"Vuelta marcada como borde derecho")}anRender()};
+/* la calibración guarda la geometría del borde (no la vuelta), así sobrevive aunque se borren las vueltas */
+window.AN_edge=(side)=>{const e=getE(AN.track);if(side=="clear"){setE(AN.track,{w:e.w});toast("Bordes de pista borrados")}else{const tr=trace(AN.a);if(!tr){toast("Esa vuelta no tiene trazado");return}
+ const len=AN.len,R=resample(tr,len);e[side]=AN.a;e[side+"g"]={len,x:R.x.map(v=>Math.round(v*10)),z:R.z.map(v=>Math.round(v*10))};setE(AN.track,e);toast(side=="L"?"Borde izquierdo guardado":"Borde derecho guardado")}anRender()};
+const edgeG=(e,k,len)=>{const g=e[k+"g"];if(!g)return null;const N=Math.floor(len/STEP)+1,f=g.x.length/N;const x=[],z=[];for(let i=0;i<N;i++){const j=Math.min(g.x.length-1,Math.round(i*f));x.push(g.x[j]/10);z.push(g.z[j]/10)}return{x,z}};
+const _expAll=expAll;expAll=function(){const E={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("re25edge_"))E[k]=localStorage.getItem(k)}
+ dl(`race-engineer-25_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:"RE25",ver:4,setups:H.map(pack),times:T,edges:E},null,1));toast("Copia guardada (incluye los bordes calibrados)")};
+const _imp=impFile;impFile=function(inp){const f=inp.files[0];if(f){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);let n=0;Object.entries(o.edges||{}).forEach(([k,v])=>{if(/^re25edge_-?\d+$/.test(k)){localStorage.setItem(k,v);n++}});if(n)setTimeout(()=>toast(n+" circuitos calibrados importados"),2600)}catch(e){}};r.readAsText(f)}_imp(inp)};
 window.AN_width=w=>{const e=getE(AN.track);e.w=w;setE(AN.track,e);anRender()};
 function trackModel(len){const e=getE(AN.track),N=AN.A.d.length;
- const LR=e.L&&e.R&&trace(e.L)&&trace(e.R)?[resample(trace(e.L),len),resample(trace(e.R),len)]:null;
+ const gl=edgeG(e,"L",len),gr=edgeG(e,"R",len),LR=gl&&gr?[gl,gr]:e.L&&e.R&&trace(e.L)&&trace(e.R)?[resample(trace(e.L),len),resample(trace(e.R),len)]:null;
  if(LR){const[L,Rr]=LR,HW=1.0;/* el juego envía el centro del auto: con la rueda sobre la línea, el borde está ~1 m más afuera */
   const Lp=[],Rp=[],C=[];for(let i=0;i<L.x.length;i++){const lx=L.x[i],lz=L.z[i],rx=Rr.x[i],rz=Rr.z[i],dx=lx-rx,dz=lz-rz,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d;Lp.push([lx+ux*HW,lz+uz*HW]);Rp.push([rx-ux*HW,rz-uz*HW]);C.push([(lx+rx)/2,(lz+rz)/2])}
   return{cal:true,L:Lp,R:Rp,C}}
