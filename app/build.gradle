@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'ar.re25.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ar.re25.app'
+        minSdk 26
+        targetSdk 34
+        versionCode System.getenv('GITHUB_RUN_NUMBER') ? System.getenv('GITHUB_RUN_NUMBER').toInteger() : 1
+        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+    signingConfigs {
+        fixed { storeFile file('re25.keystore'); storePassword 're25app'; keyAlias 're25'; keyPassword 're25app' }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+        release { signingConfig signingConfigs.fixed; minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
