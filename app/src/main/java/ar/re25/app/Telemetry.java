@@ -37,7 +37,7 @@ public class Telemetry {
     public volatile int trackId = -1, sessionType = -1, weather = 0, trackTemp, airTemp, totalLaps, trackLength;
 
     // ---------- coche del jugador (en vivo) ----------
-    public volatile int speed, gear, rpm, throttle, brake, drs;
+    public volatile int speed, gear, rpm, throttle, brake, drs, steer;
     public volatile int lapNum, curLapMs, lastLapMs, sector, s1, s2, position, driverStatus, pitStatus, invalid;
     public volatile float lapDist, posX, posZ;
     public volatile int[] tyreSurf = new int[4], tyreInner = new int[4];
@@ -115,6 +115,7 @@ public class Telemetry {
         speed = b.getShort(o) & 0xFFFF;
         throttle = Math.round(b.getFloat(o + 2) * 100);
         brake = Math.round(b.getFloat(o + 10) * 100);
+        steer = Math.round(b.getFloat(o + 6) * 100);
         gear = b.get(o + 15);
         rpm = b.getShort(o + 16) & 0xFFFF;
         drs = b.get(o + 18) & 0xFF;
@@ -129,7 +130,7 @@ public class Telemetry {
         // muestra para el trazado de la vuelta (~10 por segundo)
         if (prevLapNum > 0 && lapDist >= 0 && driverStatus != 0 && (lastSampleTime < 0 || sTime - lastSampleTime >= 0.09f || sTime < lastSampleTime)) {
             lastSampleTime = sTime;
-            trace.add(Math.round(lapDist), speed, throttle, brake, gear, Math.round(posX * 10), Math.round(posZ * 10));
+            trace.add(Math.round(lapDist), speed, throttle, brake, gear, Math.round(posX * 10), Math.round(posZ * 10), curLapMs, steer);
         }
     }
 
@@ -277,15 +278,15 @@ public class Telemetry {
         private final ArrayList<int[]> s = new ArrayList<>(2048);
         void clear() { s.clear(); }
         int size() { return s.size(); }
-        void add(int d, int v, int t, int br, int g, int x, int z) {
+        void add(int d, int v, int t, int br, int g, int x, int z, int m, int st) {
             if (s.size() > 6000) return;
-            s.add(new int[]{d, v, t, br, g, x, z});
+            s.add(new int[]{d, v, t, br, g, x, z, m, st});
         }
         void rewind(int d) {
             while (!s.isEmpty() && s.get(s.size() - 1)[0] > d) s.remove(s.size() - 1);
         }
         String toJson() {
-            String[] keys = {"d", "v", "t", "b", "g", "x", "z"};
+            String[] keys = {"d", "v", "t", "b", "g", "x", "z", "m", "s"};
             StringBuilder j = new StringBuilder(s.size() * 30);
             j.append('{');
             for (int k = 0; k < keys.length; k++) {

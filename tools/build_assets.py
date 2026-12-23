@@ -2,7 +2,7 @@
 import pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 html = (root / "web/Race_Engineer_25.html").read_text(encoding="utf-8")
-js = (root / "web/android.js").read_text(encoding="utf-8")
+js = (root / "web/android.js").read_text(encoding="utf-8") + "</script><script>" + (root / "web/analysis.js").read_text(encoding="utf-8")
 for a, b in [("const dl=", "let dl="), ("const hud=", "let hud=")]:
     assert html.count(a) == 1, a
     html = html.replace(a, b)
