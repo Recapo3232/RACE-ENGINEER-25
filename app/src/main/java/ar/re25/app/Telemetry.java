@@ -128,7 +128,7 @@ public class Telemetry {
         }
         tyreSurf = ts; tyreInner = ti; tyrePress = tp;
         // muestra para el trazado de la vuelta (~10 por segundo)
-        if (prevLapNum > 0 && lapDist >= 0 && driverStatus != 0 && (lastSampleTime < 0 || sTime - lastSampleTime >= 0.09f || sTime < lastSampleTime)) {
+        if (prevLapNum > 0 && lapDist >= 0 && driverStatus != 0 && (lastSampleTime < 0 || sTime - lastSampleTime >= 0.04f || sTime < lastSampleTime)) {
             lastSampleTime = sTime;
             trace.add(Math.round(lapDist), speed, throttle, brake, gear, Math.round(posX * 10), Math.round(posZ * 10), curLapMs, steer);
         }
@@ -279,7 +279,7 @@ public class Telemetry {
         void clear() { s.clear(); }
         int size() { return s.size(); }
         void add(int d, int v, int t, int br, int g, int x, int z, int m, int st) {
-            if (s.size() > 6000) return;
+            if (s.size() > 12000) return;
             s.add(new int[]{d, v, t, br, g, x, z, m, st});
         }
         void rewind(int d) {
