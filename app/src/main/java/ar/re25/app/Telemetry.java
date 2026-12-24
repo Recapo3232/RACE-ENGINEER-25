@@ -15,7 +15,7 @@ public class Telemetry {
     public static final int FORMAT = 2025;
     public static final int NCARS = 22;
     static final int HDR = 29;
-    static final int LAP_SZ = 57, TEL_SZ = 60, MOT_SZ = 60, SET_SZ = 50;
+    static final int LAP_SZ = 57, TEL_SZ = 60, MOT_SZ = 60, SET_SZ = 50, STA_SZ = 55;
 
     private static Telemetry instance;
     public static synchronized Telemetry get(File dir) {
@@ -37,7 +37,7 @@ public class Telemetry {
     public volatile int trackId = -1, sessionType = -1, weather = 0, trackTemp, airTemp, totalLaps, trackLength;
 
     // ---------- coche del jugador (en vivo) ----------
-    public volatile int speed, gear, rpm, throttle, brake, drs, steer;
+    public volatile int speed, gear, rpm, throttle, brake, drs, steer, ers = -1, ersMode;
     public volatile int lapNum, curLapMs, lastLapMs, sector, s1, s2, position, driverStatus, pitStatus, invalid;
     public volatile float lapDist, posX, posZ;
     public volatile int[] tyreSurf = new int[4], tyreInner = new int[4];
@@ -73,6 +73,7 @@ public class Telemetry {
             case 2: lapData(b, len, player, nowMs); break;
             case 5: setups(b, len, player); break;
             case 6: carTelemetry(b, len, player, sTime); break;
+            case 7: carStatus(b, len, player); break;
             default: break;
         }
     }
@@ -130,8 +131,15 @@ public class Telemetry {
         // muestra para el trazado de la vuelta (~10 por segundo)
         if (prevLapNum > 0 && lapDist >= 0 && driverStatus != 0 && (lastSampleTime < 0 || sTime - lastSampleTime >= 0.04f || sTime < lastSampleTime)) {
             lastSampleTime = sTime;
-            trace.add(Math.round(lapDist), speed, throttle, brake, gear, Math.round(posX * 10), Math.round(posZ * 10), curLapMs, steer);
+            trace.add(Math.round(lapDist), speed, throttle, brake, gear, Math.round(posX * 10), Math.round(posZ * 10), curLapMs, steer, ers);
         }
+    }
+
+    private void carStatus(ByteBuffer b, int len, int p) {
+        int o = HDR + p * STA_SZ;
+        if (len < o + STA_SZ) return;
+        float e = b.getFloat(o + 37);
+        if (e >= 0 && e <= 4.5e6f) { ers = Math.round(e / 4.0e6f * 100); ersMode = b.get(o + 41) & 0xFF; }
     }
 
     private void setups(ByteBuffer b, int len, int p) {
@@ -258,6 +266,7 @@ public class Telemetry {
         j.append("\"thr\":").append(throttle).append(',');
         j.append("\"brk\":").append(brake).append(',');
         j.append("\"drs\":").append(drs).append(',');
+        j.append("\"ers\":").append(ers).append(',');
         j.append("\"lap\":").append(lapNum).append(',');
         j.append("\"cur\":").append(curLapMs).append(',');
         j.append("\"last\":").append(lastLapMs).append(',');
@@ -278,15 +287,15 @@ public class Telemetry {
         private final ArrayList<int[]> s = new ArrayList<>(2048);
         void clear() { s.clear(); }
         int size() { return s.size(); }
-        void add(int d, int v, int t, int br, int g, int x, int z, int m, int st) {
+        void add(int d, int v, int t, int br, int g, int x, int z, int m, int st, int e) {
             if (s.size() > 12000) return;
-            s.add(new int[]{d, v, t, br, g, x, z, m, st});
+            s.add(new int[]{d, v, t, br, g, x, z, m, st, e});
         }
         void rewind(int d) {
             while (!s.isEmpty() && s.get(s.size() - 1)[0] > d) s.remove(s.size() - 1);
         }
         String toJson() {
-            String[] keys = {"d", "v", "t", "b", "g", "x", "z", "m", "s"};
+            String[] keys = {"d", "v", "t", "b", "g", "x", "z", "m", "s", "e"};
             StringBuilder j = new StringBuilder(s.size() * 30);
             j.append('{');
             for (int k = 0; k < keys.length; k++) {

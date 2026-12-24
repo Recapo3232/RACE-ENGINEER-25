@@ -6,20 +6,20 @@ const J=s=>{try{return JSON.parse(s)}catch(e){return null}};
 const STN=s=>s>=1&&s<=4?"Práctica":s>=5&&s<=14?"Clasif.":s>=15&&s<=17?"Carrera":s==18?"Contrarreloj":"—";
 const trN=t=>GT[t]!=null?CN[GT[t]][0]:"Circuito "+t;
 const STEP=5,TC={};
-let AN={track:null,a:null,b:null,mode:"delta",zoom:null,cur:null,rot:0,sp:1,rt:0,playing:false,follow:true,fz:160};
+let AN={track:null,a:null,b:null,mode:"delta",zoom:null,cur:null,rot:0,sp:1,rt:0,playing:false,follow:true,fz:70,cw:400,cfull:false};
 
 /* ---------- datos ---------- */
 function allLaps(){return(J(RE.laps("0"))||[]).filter(l=>l.tr&&l.ms>0)}
 function trace(id){if(TC[id])return TC[id];const r=J(RE.trace(id));if(!r||!r.d||r.d.length<20)return null;
  const n=r.d.length,keep=[];let last=-1;for(let i=0;i<n;i++){if(r.d[i]>last){keep.push(i);last=r.d[i]}}
- const C=k=>r[k]?keep.map(i=>r[k][i]):null,o={d:C("d"),v:C("v"),t:C("t"),b:C("b"),g:C("g"),x:C("x"),z:C("z"),m:C("m"),s:C("s")};
+ const C=k=>r[k]?keep.map(i=>r[k][i]):null,o={d:C("d"),v:C("v"),t:C("t"),b:C("b"),g:C("g"),x:C("x"),z:C("z"),m:C("m"),s:C("s"),e:C("e")};
  // tiempo en la vuelta: del juego si existe, si no integrado desde la velocidad
  if(!o.m||o.m[o.m.length-1]<=o.m[0]){o.m=[0];for(let i=1;i<o.d.length;i++){const v=Math.max(20,(o.v[i]+o.v[i-1])/2)/3.6;o.m.push(o.m[i-1]+(o.d[i]-o.d[i-1])/v*1000)}}
  return TC[id]=o}
-function resample(tr,len){const N=Math.floor(len/STEP)+1,out={d:[],t:[],v:[],th:[],br:[],g:[],x:[],z:[],st:[]};let j=0;
+function resample(tr,len){const N=Math.floor(len/STEP)+1,out={d:[],t:[],v:[],th:[],br:[],g:[],x:[],z:[],st:[],e:[]};let j=0;
  for(let k=0;k<N;k++){const D=k*STEP;while(j<tr.d.length-2&&tr.d[j+1]<D)j++;const d0=tr.d[j],d1=tr.d[j+1]??d0,f=d1>d0?Math.max(0,Math.min(1,(D-d0)/(d1-d0))):0,L=(a)=>a?a[j]+(a[j+1]??a[j])*0+((a[j+1]??a[j])-a[j])*f:0;
-  out.d.push(D);out.t.push(L(tr.m));out.v.push(L(tr.v));out.th.push(L(tr.t));out.br.push(L(tr.b));out.g.push(f<.5?tr.g[j]:(tr.g[j+1]??tr.g[j]));out.x.push(L(tr.x)/10);out.z.push(L(tr.z)/10);out.st.push(L(tr.s))}
- return out}
+  out.d.push(D);out.t.push(L(tr.m));out.v.push(L(tr.v));out.th.push(L(tr.t));out.br.push(L(tr.b));out.g.push(f<.5?tr.g[j]:(tr.g[j+1]??tr.g[j]));out.x.push(L(tr.x)/10);out.z.push(L(tr.z)/10);out.st.push(L(tr.s));out.e.push(tr.e&&tr.e[j]>=0?L(tr.e):-1)}
+ out.hasE=out.e.some(v=>v>=0);return out}
 function corners(track,len){const i=GT[track];if(i==null||!CIRD[i])return[];const d=CIRD[i],P=[];for(let k=0;k<d.p.length;k+=2)P.push([d.p[k],d.p[k+1]]);
  const cum=[0];for(let k=1;k<P.length;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));const tot=cum[cum.length-1]+Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1]);
  return d.c.map((c,k)=>({n:k+1,d:cum[c[2]]/tot*len}))}
@@ -52,7 +52,7 @@ function anRender(){const L=allLaps(),o=$("#anx");if(!L.length){o.innerHTML=`<di
  const lab=l=>`${new Date(l.ts).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"})} · ${STN(l.stype)} · V${l.lap} · ${fmtT(l.ms)}${l.inv?" ✕":""}${l.type!="fly"?" ("+(l.type=="out"?"salida":l.type=="in"?"entrada":"boxes")+")":""}${valid[0]&&l.id==valid[0].id?" ★":""}`;
  const la=TL.find(l=>l.id==AN.a),lb=TL.find(l=>l.id==AN.b);const len=la.tlen||lb&&lb.tlen||Math.max(...trace(la.id)?.d||[5000]);
  const ta=trace(la.id),tb=lb&&trace(lb.id);if(!ta){o.innerHTML=`<div class="card">No se pudo leer el trazado de esa vuelta.</div>`;return}
- const A=resample(ta,len),B=tb?resample(tb,len):null;AN.A=A;AN.B=B;AN.len=len;AN.C=corners(AN.track,len);
+ const A=resample(ta,len),B=tb?resample(tb,len):null;AN.A=A;AN.B=B;AN.ers=A.hasE&&la.stype!=18;AN.la=la;AN.lb=lb;AN.len=len;AN.C=corners(AN.track,len);
  const sec=(l,R)=>l.s1&&l.s2?[0,l.s1,l.s1+l.s2,l.ms]:null,sa=sec(la),sb=lb&&sec(lb);
  const dz=s=>{const ms=[0,la.s1,la.s1+la.s2,la.ms];const f=t=>{let k=A.t.findIndex(x=>x>=t);return k<0?len:A.d[k]};return[f(ms[s]),f(ms[s+1])]};
  const rows=analyze(A,B,len,AN.track),tp=B?tips(rows):[];
@@ -62,10 +62,11 @@ function anRender(){const L=allLaps(),o=$("#anx");if(!L.length){o.innerHTML=`<di
  <div class="gst ansum"><div><b class="mono">${fmtT(la.ms)}</b><span>vuelta analizada</span></div><div><b class="mono">${lb?fmtT(lb.ms):"—"}</b><span>referencia</span></div><div><b class="mono ${lb?(la.ms<=lb.ms?"ok":"bad"):""}">${lb?(la.ms<=lb.ms?"−":"+")+(Math.abs(la.ms-lb.ms)/1000).toFixed(3):"—"}</b><span>diferencia</span></div>
  ${[0,1,2].map(k=>`<div><b class="mono">${sa?fmtT(sa[k+1]-sa[k]):"—"}</b><span>S${k+1}${sb&&sa?` <em class="${(sa[k+1]-sa[k])<=(sb[k+1]-sb[k])?"ok":"bad"}">${((sa[k+1]-sa[k])-(sb[k+1]-sb[k]))>0?"+":"−"}${(Math.abs((sa[k+1]-sa[k])-(sb[k+1]-sb[k]))/1000).toFixed(3)}</em>`:""}</span></div>`).join("")}</div>
  <div class="anzm">${[["Vuelta",null],...(sa?[["S1",dz(0)],["S2",dz(1)],["S3",dz(2)]]:[])].map(([n,z])=>`<button class="${JSON.stringify(z)==JSON.stringify(AN.zoom)?"on":""}" onclick='AN_set("zoom",${JSON.stringify(z)})'>${n}</button>`).join("")}<span class="anmd">${[["delta","Diferencia"],["speed","Velocidad"],["gear","Marcha"]].filter(m=>B||m[0]!="delta").map(m=>`<button class="${AN.mode==m[0]?"on":""}" onclick="AN_set('mode','${m[0]}')">${m[1]}</button>`).join("")}<button onclick="AN_set('rot',(AN.rot+90)%360)" title="Girar mapa">⟳</button></span></div>
- <div class="ang"><div class="card anmap"><div class="rpc"><button id="rpb" class="btn sm" onclick="RP_toggle()">${AN.playing?"❚❚ Pausa":"▶ Reproducir"}</button>${[.5,1,2,4].map(x=>`<button class="rps${AN.sp==x?" on":""}" onclick="AN.sp=${x};document.querySelectorAll('.rps').forEach(b=>b.classList.toggle('on',b.textContent=='${x}x'))">${x}x</button>`).join("")}<button class="rps${AN.follow?" on":""}" onclick="AN.follow=!AN.follow;anRender()" title="Cámara que sigue al auto">🎥 Seguir</button>${AN.follow?`<button class="rps" onclick="AN.fz=Math.max(60,(AN.fz||220)/1.5);RP_frame()">＋</button><button class="rps" onclick="AN.fz=Math.min(900,(AN.fz||220)*1.5);RP_frame()">－</button>`:""}<span id="rpt" class="mono rpt">0.000</span></div>
+ <div class="ang"><div class="card anmap"><div class="rpc"><button id="rpb" class="btn sm" onclick="RP_toggle()">${AN.playing?"❚❚ Pausa":"▶ Reproducir"}</button>${[.5,1,2,4].map(x=>`<button class="rps${AN.sp==x?" on":""}" onclick="AN.sp=${x};document.querySelectorAll('.rps').forEach(b=>b.classList.toggle('on',b.textContent=='${x}x'))">${x}x</button>`).join("")}<button class="rps${AN.follow?" on":""}" onclick="AN.follow=!AN.follow;anRender()" title="Cámara que sigue al auto">🎥 Seguir</button>${AN.follow?`<button class="rps" onclick="AN.fz=Math.max(25,(AN.fz||70)/1.4);RP_frame()">＋</button><button class="rps" onclick="AN.fz=Math.min(900,(AN.fz||70)*1.4);RP_frame()">－</button>`:""}<span id="rpt" class="mono rpt">0.000</span></div>
  <input type="range" id="rpr" class="rr" min="0" max="${Math.round(A.t[A.t.length-1])}" value="${Math.round(AN.rt||0)}" style="--p:0%" oninput="AN.rt=+this.value;RP_frame()">
- <div id="anm"></div><div id="edbw"></div><div class="rph"><div id="rha"></div>${B?'<div id="rhb"></div>':""}</div><div class="anleg">${AN.mode=="delta"&&B?'<span><i style="background:#35e06b"></i>ganás tiempo</span><span><i style="background:#ff3b30"></i>perdés tiempo</span><span><i style="background:#cfcfd6"></i>referencia</span>':AN.mode=="speed"?'<span><i style="background:linear-gradient(90deg,#3aa0ff,#35e06b,#ffd21f,#ff3b30)"></i>lenta → rápida</span>':'<span>Color por marcha</span>'}</div></div>
+ <div id="anm"></div><div id="edbw"></div><div class="anleg">${AN.mode=="delta"&&B?'<span><i style="background:#35e06b"></i>ganás tiempo</span><span><i style="background:#ff3b30"></i>perdés tiempo</span><span><i style="background:#cfcfd6"></i>referencia</span>':AN.mode=="speed"?'<span><i style="background:linear-gradient(90deg,#3aa0ff,#35e06b,#ffd21f,#ff3b30)"></i>lenta → rápida</span>':'<span>Color por marcha</span>'}</div></div>
  <div class="card"><div id="anr" class="anrd mono">Tocá o pasá el dedo sobre los gráficos para ver cada punto de la vuelta en el mapa.</div><div id="anc"></div></div></div>
+ <div class="rph"><div id="rha"></div>${B?'<div id="rhb"></div>':""}</div>
  ${tp.length?`<div class="card gcard"><div class="gtt">DÓNDE ESTÁ EL TIEMPO</div><ul>${tp.join("")}</ul></div>`:""}${B?segCard(A,B):""}
  <div class="card"><b>Zonas de frenada</b><div class="sub" style="margin:2px 0 8px">Detectadas en la vuelta analizada${B?" y comparadas con la referencia":""}. "≈ C" indica la curva más cercana del mapa.</div><div style="overflow-x:auto"><table class="antb"><tr><th>#</th><th>Curva</th><th>Inicio</th><th>V. entrada</th><th>V. mínima</th>${B?"<th>Punto de frenada</th><th>V. mín. ref.</th><th>Tiempo</th>":""}</tr>
  ${rows.map(r=>`<tr><td class="v">${r.k}</td><td>${r.cn?"≈ C"+r.cn:"—"}</td><td class="v">${Math.round(r.d)} m</td><td class="v">${Math.round(r.vin)}</td><td class="v">${Math.round(r.mv)}</td>${B?`<td>${r.bd==null?"—":Math.abs(r.bd)<5?"igual":r.bd>0?`<span class="bad">${Math.round(r.bd)} m antes</span>`:`<span class="ok">${Math.round(-r.bd)} m después</span>`}</td><td class="v">${r.bmv!=null?Math.round(r.bmv):"—"}</td><td class="v ${r.dt==null?"":r.dt>0?"bad":"ok"}">${r.dt==null?"—":(r.dt>0?"+":"−")+Math.abs(r.dt).toFixed(2)}</td>`:""}</tr>`).join("")}</table></div></div>`;
@@ -86,15 +87,29 @@ const _imp=impFile;impFile=function(inp){const f=inp.files[0];if(f){const r=new 
 window.AN_width=w=>{const e=getE(AN.track);e.w=w;setE(AN.track,e);anRender()};
 function trackModel(len){const e=getE(AN.track),N=AN.A.d.length;
  const gl=edgeG(e,"L",len),gr=edgeG(e,"R",len),LR=gl&&gr?[gl,gr]:e.L&&e.R&&trace(e.L)&&trace(e.R)?[resample(trace(e.L),len),resample(trace(e.R),len)]:null;
+ if(!gl&&LR&&e.L&&e.R){/* migración: guardar la geometría de calibraciones hechas con versiones anteriores */const q=k=>{const R=resample(trace(e[k]),len);return{len,x:R.x.map(v=>Math.round(v*10)),z:R.z.map(v=>Math.round(v*10))}};e.Lg=q("L");e.Rg=q("R");setE(AN.track,e)}
  if(LR){const[L,Rr]=LR,HW=1.0;/* el juego envía el centro del auto: con la rueda sobre la línea, el borde está ~1 m más afuera */
   const Lp=[],Rp=[],C=[];for(let i=0;i<L.x.length;i++){const lx=L.x[i],lz=L.z[i],rx=Rr.x[i],rz=Rr.z[i],dx=lx-rx,dz=lz-rz,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d;Lp.push([lx+ux*HW,lz+uz*HW]);Rp.push([rx-ux*HW,rz-uz*HW]);C.push([(lx+rx)/2,(lz+rz)/2])}
-  return{cal:true,L:Lp,R:Rp,C}}
+  if(e.auto!==false)autoFit(Lp,Rp,len);return{cal:true,L:Lp,R:Rp,C}}
  // aproximado: promedio de las vueltas grabadas en el circuito, con ancho fijo
  const ids=allLaps().filter(l=>l.track==AN.track).slice(-10).map(l=>l.id),RS=ids.map(id=>trace(id)).filter(Boolean).map(t=>resample(t,len));if(!RS.length)RS.push(AN.A);
  let C=[];for(let i=0;i<N;i++){let x=0,z=0,n=0;RS.forEach(R=>{if(i<R.x.length){x+=R.x[i];z+=R.z[i];n++}});C.push([x/n,z/n])}
  const W=+(e.w||14),sm=C.map((p,i)=>{let x=0,z=0,n=0;for(let k=-3;k<=3;k++){const q=C[(i+k+N)%N];x+=q[0];z+=q[1];n++}return[x/n,z/n]});
  const L=[],Rr=[];for(let i=0;i<N;i++){const a=sm[(i-1+N)%N],b=sm[(i+1)%N],tx=b[0]-a[0],tz=b[1]-a[1],tl=Math.hypot(tx,tz)||1,nx=-tz/tl*W/2,nz=tx/tl*W/2;L.push([sm[i][0]+nx,sm[i][1]+nz]);Rr.push([sm[i][0]-nx,sm[i][1]-nz])}
  return{cal:false,L,R:Rr,C:sm,W}}
+
+/* autoajuste: si alguna vuelta grabada pasa por fuera del borde calibrado, ese borde se corre lo justo para contenerla (más medio auto).
+   Nunca achica la pista ni la deforma: solo la ensancha localmente y con transición suave. */
+function autoFit(Lp,Rp,len){const N=Lp.length,ids=allLaps().filter(l=>l.track==AN.track).slice(-30).map(l=>l.id),RS=ids.map(id=>trace(id)).filter(Boolean).map(t=>resample(t,len));
+ const eL=new Float32Array(N),eR=new Float32Array(N),HW=1.0;
+ for(let i=0;i<N;i++){const ux=Lp[i][0]-Rp[i][0],uz=Lp[i][1]-Rp[i][1],w=Math.hypot(ux,uz)||1,nx=ux/w,nz=uz/w;
+  RS.forEach(R=>{if(i>=R.x.length)return;for(let k=-2;k<=2;k++){const j=i+k;if(j<0||j>=R.x.length)continue;const px=R.x[j]-Rp[i][0],pz=R.z[j]-Rp[i][1],lat=px*nx+pz*nz,along=Math.abs(px*nz-pz*nx);if(along>STEP*3)continue;
+   if(lat>w-HW)eL[i]=Math.max(eL[i],Math.min(6,lat-(w-HW)));if(lat<HW)eR[i]=Math.max(eR[i],Math.min(6,HW-lat))}})}
+ const sm=a=>{const o=new Float32Array(N);for(let i=0;i<N;i++){let m=0;for(let k=-6;k<=6;k++)m=Math.max(m,a[(i+k+N)%N]*(1-Math.abs(k)/7));o[i]=m}return o};
+ const aL=sm(eL),aR=sm(eR);let n=0;
+ for(let i=0;i<N;i++){if(!aL[i]&&!aR[i])continue;n++;const ux=Lp[i][0]-Rp[i][0],uz=Lp[i][1]-Rp[i][1],w=Math.hypot(ux,uz)||1,nx=ux/w,nz=uz/w;Lp[i]=[Lp[i][0]+nx*aL[i],Lp[i][1]+nz*aL[i]];Rp[i]=[Rp[i][0]-nx*aR[i],Rp[i][1]-nz*aR[i]]}
+ AN.fitN=n}
+window.AN_auto=v=>{const e=getE(AN.track);e.auto=v;setE(AN.track,e);anRender()};
 function drawMap(){const A=AN.A,B=AN.B,[d0,d1]=rng(),i0=at(A,d0),i1=at(A,d1),r=AN.rot*Math.PI/180,co=Math.cos(r),si=Math.sin(r),tm=trackModel(AN.len);AN.tm=tm;
  const Q=p=>[p[0]*co-p[1]*si,p[0]*si+p[1]*co],P=(R,i)=>Q([R.x[i],R.z[i]]);
  const pts=[];for(let i=i0;i<=i1;i++){pts.push(Q(tm.L[i]),Q(tm.R[i]))}
@@ -112,52 +127,70 @@ function drawMap(){const A=AN.A,B=AN.B,[d0,d1]=rng(),i0=at(A,d0),i1=at(A,d1),r=A
  s+=`<circle id="anpb" fill="#cfcfd6" stroke="#000" style="display:none"/><circle id="anpa" fill="#e10600" stroke="#fff" style="display:none"/></svg>`;
  $("#anm").innerHTML=s;setView(AN.map.mx,AN.map.my,AN.map.W,AN.map.H)}
 /* grosores según el zoom: la pista se dibuja en metros reales, las líneas no bajan de un mínimo en pantalla */
-function setView(x,y,w,h){const sv=$("#anm svg");if(!sv)return;sv.setAttribute("viewBox",`${x} ${y} ${w} ${h}`);const px=sv.clientWidth||400,u=Math.max(w/px,h/(sv.clientHeight||px));AN.vu=u;
- sv.querySelectorAll(".ane").forEach(e=>e.setAttribute("stroke-width",Math.max(.25,1.2*u)));sv.querySelectorAll(".anc").forEach(e=>{e.setAttribute("stroke-width",Math.max(.15,u));e.setAttribute("stroke-dasharray",`${4*u} ${4*u}`)});
- const la=$("#lnA");if(la)la.setAttribute("stroke-width",Math.max(1,3*u));const lb=$("#lnB");if(lb)lb.setAttribute("stroke-width",Math.max(.7,1.8*u));
- [["#anpa",6],["#anpb",5]].forEach(([k,r])=>{const c=$(k);if(c){c.setAttribute("r",Math.max(1.4,r*u));c.setAttribute("stroke-width",1.2*u)}});
+function setView(x,y,w,h){const sv=$("#anm svg");if(!sv)return;sv.setAttribute("viewBox",`${x} ${y} ${w} ${h}`);
+ if(AN._vw===w&&AN._vh===h&&AN._vsv===sv)return;AN._vw=w;AN._vh=h;AN._vsv=sv;
+ const px=sv.clientWidth||400,u=Math.max(w/px,h/(sv.clientHeight||px));AN.vu=u;
+ sv.querySelectorAll(".ane").forEach(e=>e.setAttribute("stroke-width",Math.max(.2,1.2*u)));sv.querySelectorAll(".anc").forEach(e=>{e.setAttribute("stroke-width",Math.max(.12,.8*u));e.setAttribute("stroke-dasharray",`${4*u} ${4*u}`)});
+ const la=$("#lnA");if(la)la.setAttribute("stroke-width",Math.max(.45,2.4*u));const lb=$("#lnB");if(lb)lb.setAttribute("stroke-width",Math.max(.3,1.5*u));
+ [["#anpa",3.4],["#anpb",2.8]].forEach(([k,r])=>{const c=$(k);if(c){c.setAttribute("r",Math.max(.75,r*u));c.setAttribute("stroke-width",.9*u)}});
  const A=AN.A,[d0,d1]=rng();let g="";const sw=u*3.2;AN.C.forEach(c=>{if(c.d<d0||c.d>d1)return;const i=at(A,c.d),p=AN.map.P(A,i),q=AN.map.P(A,Math.min(A.d.length-1,i+2)),tx=q[0]-p[0],ty=q[1]-p[1],tl=Math.hypot(tx,ty)||1;
   const off=Math.max(sw*4,(AN.tm.W||14)*.9),nx=-ty/tl*off,ny=tx/tl*off;g+=`<g transform="translate(${(p[0]+nx).toFixed(2)} ${(p[1]+ny).toFixed(2)})"><circle r="${sw*1.9}" fill="#0b0b0d" stroke="#e10600" stroke-width="${sw*.35}"/><text y="${sw*.75}" text-anchor="middle" style="font:700 ${sw*2}px ui-monospace,monospace;fill:#fff">${c.n}</text></g>`});$("#ancn").innerHTML=g}
-function edgeBar(){const e=getE(AN.track),tm=AN.tm;return`<div class="edb"><span class="${tm&&tm.cal?"ok":""}">${tm&&tm.cal?"✓ Bordes de pista calibrados":"Bordes aproximados"}</span>${tm&&!tm.cal?`<label>Ancho <input type="range" min="10" max="20" step="1" value="${e.w||14}" onchange="AN_width(+this.value)"> <b class="mono">${e.w||14} m</b></label>`:""}<button class="rps" onclick="AN_edge('L')">Esta vuelta = borde izq.${e.L==AN.a?" ✓":""}</button><button class="rps" onclick="AN_edge('R')">Esta vuelta = borde der.${e.R==AN.a?" ✓":""}</button>${e.L||e.R?`<button class="rps" onclick="AN_edge('clear')">Borrar bordes</button>`:""}<button class="rps" onclick="$('#edh').classList.toggle('on')">?</button><div id="edh" class="edh">El juego envía la posición exacta del auto, pero no los límites de la pista. Sin calibrar, el asfalto se dibuja alrededor del promedio de tus vueltas con el ancho elegido: sirve para comparar trazadas entre vueltas, pero los bordes no son exactos. Para bordes reales, hacé una vuelta lenta con las ruedas de ese lado apoyadas sobre la línea blanca izquierda (sin pisar el piano ni salirte) y otra igual sobre la derecha. Pueden ser inválidas. La app compensa el medio ancho del auto. Marcá cada una acá. Se hace una sola vez por circuito.</div></div>`}
+function edgeBar(){const e=getE(AN.track),tm=AN.tm;return`<div class="edb"><span class="${tm&&tm.cal?"ok":""}">${tm&&tm.cal?"✓ Bordes de pista calibrados":"Bordes aproximados"}</span>${tm&&!tm.cal?`<label>Ancho <input type="range" min="10" max="20" step="1" value="${e.w||14}" onchange="AN_width(+this.value)"> <b class="mono">${e.w||14} m</b></label>`:""}${tm&&tm.cal?`<label class="edau"><input type="checkbox" ${e.auto!==false?"checked":""} onchange="AN_auto(this.checked)"> Autoajustar bordes a mis vueltas${e.auto!==false&&AN.fitN?` (${Math.round(AN.fitN*STEP)} m corregidos)`:""}</label>`:""}<button class="rps" onclick="AN_edge('L')">Esta vuelta = borde izq.${e.L==AN.a?" ✓":""}</button><button class="rps" onclick="AN_edge('R')">Esta vuelta = borde der.${e.R==AN.a?" ✓":""}</button>${e.L||e.R?`<button class="rps" onclick="AN_edge('clear')">Borrar bordes</button>`:""}<button class="rps" onclick="$('#edh').classList.toggle('on')">?</button><div id="edh" class="edh">El juego envía la posición exacta del auto, pero no los límites de la pista. Sin calibrar, el asfalto se dibuja alrededor del promedio de tus vueltas con el ancho elegido: sirve para comparar trazadas entre vueltas, pero los bordes no son exactos. Para bordes reales, hacé una vuelta lenta con las ruedas de ese lado apoyadas sobre la línea blanca izquierda (sin pisar el piano ni salirte) y otra igual sobre la derecha. Pueden ser inválidas. La app compensa el medio ancho del auto. Marcá cada una acá. Se hace una sola vez por circuito.</div></div>`}
 
-function drawCharts(){const A=AN.A,B=AN.B,[d0,d1]=rng(),i0=at(A,d0),i1=at(A,d1),W=Math.max(360,Math.min(900,($("#anc").clientWidth||700))),L=40,Rr=10,X=d=>L+(d-d0)/(d1-d0)*(W-L-Rr);
- const panels=[];if(B)panels.push({k:"delta",n:"Diferencia acumulada (s) · arriba = la analizada va detrás",h:80,f:R=>null});panels.push({k:"v",n:"Velocidad (km/h)",h:130},{k:"th",n:"Acelerador (%)",h:60,lo:0,hi:100},{k:"br",n:"Freno (%)",h:60,lo:0,hi:100},{k:"g",n:"Marcha",h:60,lo:0,hi:8});
- let y=6,s="";const geo=[];
+const CH={v:"#ffffff",th:"#35e06b",br:"#ff3b30",st:"#ff9f1c",g:"#9aa0ff",e:"#ffd21f"},REF="#ffd21f",REFE="#cfcfd6";
+function drawCharts(){const A=AN.A,B=AN.B,[d0,d1]=rng(),i0=at(A,d0),i1=at(A,d1),host=$("#anc"),VW=Math.max(300,host.clientWidth||700),LW=38,PW=VW-LW;
+ const win=AN.cfull?(d1-d0):Math.min(d1-d0,AN.cw),k=PW/win,TW=(d1-d0)*k,X=d=>(d-d0)*k;
+ const panels=[];if(B)panels.push({k:"delta",n:"Diferencia (s)",h:64});panels.push({k:"v",n:"Velocidad (km/h)",h:96},{k:"th",n:"Acelerador (%)",h:58,lo:0,hi:100},{k:"br",n:"Freno (%)",h:58,lo:0,hi:100},{k:"st",n:"Volante",h:58,lo:-100,hi:100},{k:"g",n:"Marcha",h:52,lo:0,hi:8});
+ if(AN.ers)panels.push({k:"e",n:"Batería ERS (%)",h:58,lo:0,hi:100});
+ let y=4,ax="",pl="";
  panels.forEach(p=>{const top=y,bot=y+p.h;let lo=p.lo,hi=p.hi,dv=[];
   if(p.k=="delta"){for(let i=i0;i<=i1;i++)dv.push((A.t[i]-B.t[i])/1000);const m=Math.max(.05,...dv.map(Math.abs));lo=-m;hi=m}
   else if(lo==null){const all=A[p.k].slice(i0,i1+1).concat(B?B[p.k].slice(i0,i1+1):[]);lo=Math.max(0,Math.min(...all)-10);hi=Math.max(...all)+10}
-  const Y=v=>bot-(v-lo)/(hi-lo||1)*(p.h);geo.push({...p,top,bot,lo,hi,Y});
-  s+=`<rect x="${L}" y="${top}" width="${W-L-Rr}" height="${p.h}" fill="#101013" stroke="#26262b"/><text x="${L+4}" y="${top+11}" style="font:10px ui-monospace,monospace;fill:#8d8d96">${p.n}</text>`;
-  [lo,hi].forEach(v=>s+=`<text x="${L-4}" y="${Y(v)+3}" text-anchor="end" style="font:9px ui-monospace,monospace;fill:#6d6d76">${p.k=="delta"?(v>0?"+":"")+v.toFixed(2):Math.round(v)}</text>`);
-  const line=(R,k,col,w,da)=>{let d="";for(let i=i0;i<=i1;i++)d+=(i==i0?"M":"L")+X(R.d[i]).toFixed(1)+" "+Y(R[k][i]).toFixed(1);return`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:""}/>`};
-  if(p.k=="delta"){let d="";for(let i=i0;i<=i1;i++)d+=(i==i0?"M":"L")+X(A.d[i]).toFixed(1)+" "+Y(dv[i-i0]).toFixed(1);s+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(0)}" y2="${Y(0)}" stroke="#555" stroke-dasharray="3 3"/><path d="${d}" fill="none" stroke="#ffd21f" stroke-width="1.8"/>`}
-  else{if(B)s+=line(B,p.k,"#cfcfd6",1.3);s+=line(A,p.k,"#e10600",1.8)}
-  y=bot+8});
- AN.C.forEach(c=>{if(c.d<d0||c.d>d1)return;s+=`<line x1="${X(c.d)}" x2="${X(c.d)}" y1="6" y2="${y-8}" stroke="#e1060033"/><text x="${X(c.d)}" y="${y+6}" text-anchor="middle" style="font:700 9px ui-monospace,monospace;fill:#ff8a85">${c.n}</text>`});
- s+=`<line id="ancl" x1="0" x2="0" y1="6" y2="${y-8}" stroke="#fff" stroke-width="1" style="display:none"/>`;
- $("#anc").innerHTML=`<svg viewBox="0 0 ${W} ${y+12}" class="ancs" id="ancs">${s}</svg>`;AN.geo={X,d0,d1,L,W,Rr};
- const sv=$("#ancs"),mv=e=>{const r=sv.getBoundingClientRect(),px=(e.touches?e.touches[0].clientX:e.clientX)-r.left,vx=px/r.width*W;if(vx<L||vx>W-Rr)return;const D=d0+(vx-L)/(W-L-Rr)*(d1-d0);AN.playing&&RP_toggle();AN.rt=AN.A.t[at(AN.A,D)];RP_frame();e.cancelable&&e.touches&&e.preventDefault()};
- sv.addEventListener("pointermove",mv);sv.addEventListener("pointerdown",mv);sv.addEventListener("touchmove",mv,{passive:false})}
-function cursor(D){const A=AN.A,B=AN.B,i=at(A,D),{X}=AN.geo,l=$("#ancl");l.setAttribute("x1",X(A.d[i]));l.setAttribute("x2",X(A.d[i]));l.style.display="";
- const pa=AN.map.P(A,i),ca=$("#anpa");ca.setAttribute("cx",pa[0]);ca.setAttribute("cy",pa[1]);ca.style.display="";
- if(B){const pb=AN.map.P(B,i),cb=$("#anpb");cb.setAttribute("cx",pb[0]);cb.setAttribute("cy",pb[1]);cb.style.display=""}
- const g=v=>v<0?"R":v==0?"N":v,dt=B?(A.t[i]-B.t[i])/1000:null;
- $("#anr").innerHTML=`<span>${Math.round(A.d[i])} m</span><span style="color:#ff6b62">${Math.round(A.v[i])} km/h · ${g(A.g[i])}ª · A ${Math.round(A.th[i])}% · F ${Math.round(A.br[i])}%</span>${B?`<span style="color:#cfcfd6">${Math.round(B.v[i])} km/h · ${g(B.g[i])}ª · A ${Math.round(B.th[i])}% · F ${Math.round(B.br[i])}%</span><span class="${dt>0?"bad":"ok"}">${dt>0?"+":"−"}${Math.abs(dt).toFixed(3)} s</span>`:""}`}
-
+  const Y=v=>bot-(v-lo)/(hi-lo||1)*p.h;
+  ax+=`<text x="${LW-4}" y="${top+10}" text-anchor="end" class="cax">${p.k=="delta"?"+"+hi.toFixed(2):Math.round(hi)}</text><text x="${LW-4}" y="${bot-1}" text-anchor="end" class="cax">${p.k=="delta"?lo.toFixed(2):Math.round(lo)}</text>`;
+  pl+=`<rect x="0" y="${top}" width="${TW}" height="${p.h}" fill="#111115" stroke="#24242a"/>`;
+  const line=(R,key,col,w,fill)=>{let d="";for(let i=i0;i<=i1;i++){const v=R[key][i];d+=(i==i0?"M":"L")+X(R.d[i]).toFixed(1)+" "+Y(key=="e"&&v<0?0:v).toFixed(1)}return(fill?`<path d="${d}L${X(R.d[i1]).toFixed(1)} ${bot}L${X(R.d[i0]).toFixed(1)} ${bot}Z" fill="${col}" fill-opacity=".14"/>`:"")+`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`};
+  if(p.k=="delta"){let d="";for(let i=i0;i<=i1;i++)d+=(i==i0?"M":"L")+X(A.d[i]).toFixed(1)+" "+Y(dv[i-i0]).toFixed(1);
+   pl+=`<clipPath id="cpu"><rect x="0" y="${top}" width="${TW}" height="${Y(0)-top}"/></clipPath><clipPath id="cpd"><rect x="0" y="${Y(0)}" width="${TW}" height="${bot-Y(0)}"/></clipPath><line x1="0" x2="${TW}" y1="${Y(0)}" y2="${Y(0)}" stroke="#555" stroke-dasharray="3 3"/><path d="${d}L${TW} ${Y(0)}L0 ${Y(0)}Z" fill="#ff3b30" fill-opacity=".25" clip-path="url(#cpu)"/><path d="${d}L${TW} ${Y(0)}L0 ${Y(0)}Z" fill="#35e06b" fill-opacity=".25" clip-path="url(#cpd)"/><path d="${d}" fill="none" stroke="#fff" stroke-width="1.4"/>`}
+  else{if(p.k=="st")pl+=`<line x1="0" x2="${TW}" y1="${Y(0)}" y2="${Y(0)}" stroke="#333"/>`;if(B)pl+=line(B,p.k,p.k=="e"?REFE:REF,1.4);pl+=line(A,p.k,CH[p.k],1.9,!B&&p.k!="g")}
+  pl+=`<text class="cpn" x="6" y="${top+12}" data-top="${top}">${p.n}</text>`;
+  y=bot+6});
+ const H=y+14;AN.C.forEach(c=>{if(c.d<d0||c.d>d1)return;pl+=`<line x1="${X(c.d)}" x2="${X(c.d)}" y1="4" y2="${H-18}" stroke="#e1060040"/><text x="${X(c.d)}" y="${H-4}" text-anchor="middle" style="font:700 10px ui-monospace,monospace;fill:#ff8a85">C${c.n}</text>`});
+ host.innerHTML=`<div class="chd"><span class="sub" style="margin:0">${AN.cfull?"Vuelta completa":"Ventana de "+win+" m alrededor del auto"}</span><span><button class="rps${AN.cfull?"":" on"}" onclick="AN.cfull=false;drawChartsG()">Ventana</button><button class="rps${AN.cfull?" on":""}" onclick="AN.cfull=true;drawChartsG()">Vuelta completa</button>${AN.cfull?"":`<button class="rps" onclick="AN.cw=Math.max(150,AN.cw/1.5);drawChartsG()">＋</button><button class="rps" onclick="AN.cw=Math.min(3000,AN.cw*1.5);drawChartsG()">－</button>`}</span></div>
+ <div class="chw"><svg width="${LW}" height="${H}" class="chax">${ax}</svg><svg id="ancs" class="ancs" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}">${pl}<line id="ancl" x1="0" x2="0" y1="4" y2="${H-18}" stroke="#fff" stroke-width="1"/><g id="anct"></g></svg></div>`;
+ AN.geo={X,d0,d1,k,PW,TW,H,win,panels};
+ const sv=$("#ancs"),mv=e=>{const r=sv.getBoundingClientRect(),px=(e.touches?e.touches[0].clientX:e.clientX)-r.left,vx=AN.geo.vx+px/r.width*PW;const D=d0+vx/k;if(AN.playing)RP_toggle();AN.rt=AN.A.t[at(AN.A,D)];RP_frame();e.cancelable&&e.touches&&e.preventDefault()};
+ sv.addEventListener("pointerdown",mv);sv.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType=="mouse")mv(e)});sv.addEventListener("touchmove",mv,{passive:false})}
+window.drawChartsG=()=>{drawCharts();RP_frame()};
+/* línea de cursor + desplazamiento de la ventana + valores */
+function chartCursor(ia){const G=AN.geo,A=AN.A,B=AN.B;if(!G)return;const x=G.X(A.d[ia]);let vx=AN.cfull?0:Math.max(0,Math.min(G.TW-G.PW,x-G.PW/2));G.vx=vx;
+ const sv=$("#ancs");sv.setAttribute("viewBox",`${vx} 0 ${G.PW} ${G.H}`);sv.querySelectorAll(".cpn").forEach(t=>t.setAttribute("x",vx+6));
+ const l=$("#ancl");l.setAttribute("x1",x);l.setAttribute("x2",x);
+ const fx=x+6>vx+G.PW-120?x-124:x+6,val=(k,R)=>k=="g"?(R.g[ia]<0?"R":R.g[ia]==0?"N":R.g[ia]):k=="e"?(R.e[ia]<0?"—":Math.round(R.e[ia])+"%"):Math.round(R[k][ia])+(k=="th"||k=="br"?"%":"");
+ let t="";let y=4;G.panels.forEach(p=>{if(p.k!="delta"&&p.k!="v"&&p.k!="g"){t+=`<rect x="${fx}" y="${y+16}" width="118" height="${B?30:17}" rx="3" fill="#000000c0"/><text x="${fx+5}" y="${y+28}" style="font:11px ui-monospace,monospace;fill:${CH[p.k]}">Analizada: ${val(p.k,A)}</text>${B?`<text x="${fx+5}" y="${y+42}" style="font:11px ui-monospace,monospace;fill:${p.k=="e"?REFE:REF}">Referencia: ${val(p.k,B)}</text>`:""}`}y+=p.h+6});$("#anct").innerHTML=t}
 
 /* ---------- reproducción de la vuelta ---------- */
 function idxT(R,t){let lo=0,hi=R.t.length-1;if(t<=R.t[0])return 0;if(t>=R.t[hi])return hi;while(hi-lo>1){const m=(lo+hi)>>1;if(R.t[m]<t)lo=m;else hi=m}return hi}
-function wheel(st,col){return`<svg viewBox="-20 -20 40 40" class="rpw"><g transform="rotate(${(st||0)*0.9})"><path d="M-16 -4 a16 16 0 0 1 32 0 L12 6 L4 8 L-4 8 L-12 6Z" fill="#1d1d22" stroke="${col}" stroke-width="2.4"/><rect x="-4" y="-9" width="8" height="4" fill="${col}"/><rect x="-6" y="-1" width="12" height="7" rx="1.5" fill="#0b0b0d" stroke="#444"/></g></svg>`}
-function hudCar(R,i,col,name,dt){const g=R.g[i]<0?"R":R.g[i]==0?"N":R.g[i];return`<div class="rhc" style="border-color:${col}"><div class="rhn" style="color:${col}">${name}${dt!=null?` <b class="${dt>0?"bad":"ok"}">${dt>0?"+":"−"}${Math.abs(dt).toFixed(3)}</b>`:""}</div><div class="rhi"><div class="rpp"><i style="height:${R.br[i]}%;background:#e10600"></i></div><div class="rpp"><i style="height:${R.th[i]}%;background:#35e06b"></i></div>${wheel(R.st[i],col)}<div class="rhg"><b>${g}</b><span>${Math.round(R.v[i])}<small> km/h</small></span></div></div></div>`}
+const WHEEL=`<g class="whg"><path d="M-30 -10 C-30 -20 -24 -22 -16 -22 L16 -22 C24 -22 30 -20 30 -10 L28 8 C27 14 22 16 17 13 L11 9 L-11 9 L-17 13 C-22 16 -27 14 -28 8 Z" fill="#141418" stroke="currentColor" stroke-width="2.2"/><rect x="-12" y="-17" width="24" height="12" rx="2" fill="#0b0b0d" stroke="#555" stroke-width="1"/><circle cx="-21" cy="-8" r="2.4" fill="currentColor"/><circle cx="21" cy="-8" r="2.4" fill="currentColor"/><circle cx="-19" cy="2" r="2" fill="#3aa0ff"/><circle cx="19" cy="2" r="2" fill="#35e06b"/><rect x="-4" y="-21" width="8" height="2.5" fill="currentColor"/></g>`;
+function hudBuild(){const mk=(id,col,name)=>`<div class="rhc" id="${id}" style="--c:${col}"><div class="rhn"><span>● ${name}</span><b class="rdt"></b></div><div class="rhi"><svg class="rspk" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline class="spT" fill="none" stroke="#35e06b" stroke-width="1.4" vector-effect="non-scaling-stroke"/><polyline class="spB" fill="none" stroke="#ff3b30" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>
+ <div class="rbars">${[["T","#35e06b"],["B","#ff3b30"],...(AN.ers?[["ERS","#3aa0ff"]]:[])].map(([n,c])=>`<div class="rbar"><em>0</em><div class="rpp"><i style="background:${c}"></i></div><span>${n}</span></div>`).join("")}</div>
+ <svg class="rpw" viewBox="-34 -28 68 50" style="color:${col}">${WHEEL}</svg><div class="rhg"><b>N</b><small>KM/H</small><span>0</span></div></div></div>`;
+ $("#rha").innerHTML=mk("hA","#ff4b40","Analizada")+(AN.tm&&AN.tm.cal?`<div class="lat"><i></i><span></span></div>`:"");if($("#rhb"))$("#rhb").innerHTML=mk("hB","#ffd21f","Referencia")}
+function hudSet(id,R,i,dt){const h=$("#"+id);if(!h)return;const g=R.g[i]<0?"R":R.g[i]==0?"N":R.g[i];
+ const bs=h.querySelectorAll(".rbar"),vals=[R.th[i],R.br[i],...(AN.ers?[R.e[i]<0?0:R.e[i]]:[])];bs.forEach((b,k)=>{b.firstChild.textContent=Math.round(vals[k]);b.querySelector("i").style.height=vals[k]+"%"});
+ h.querySelector(".whg").setAttribute("transform",`rotate(${(R.st[i]||0)*1.1})`);h.querySelector(".rhg b").textContent=g;h.querySelector(".rhg span").textContent=Math.round(R.v[i]);
+ const a=Math.max(0,i-60);let pt="",pb="";for(let k=a;k<=i;k++){const x=((k-a)/60*100).toFixed(1);pt+=x+","+(38-R.th[k]*.36).toFixed(1)+" ";pb+=x+","+(38-R.br[k]*.36).toFixed(1)+" "}h.querySelector(".spT").setAttribute("points",pt);h.querySelector(".spB").setAttribute("points",pb);
+ const d=h.querySelector(".rdt");d.textContent=dt==null?"":(dt>0?"+":"−")+Math.abs(dt).toFixed(3);d.className="rdt "+(dt>0?"bad":"ok")}
 window.RP_frame=function(){const A=AN.A,B=AN.B;if(!A||!$("#rpr"))return;const t=Math.max(0,Math.min(A.t[A.t.length-1],AN.rt||0));const ia=idxT(A,t),ib=B?idxT(B,t):0;
  const r=$("#rpr");r.value=Math.round(t);r.style.setProperty("--p",(t/A.t[A.t.length-1]*100)+"%");$("#rpt").textContent=fmtT(t);
  const pa=AN.map.P(A,ia),ca=$("#anpa");ca.setAttribute("cx",pa[0]);ca.setAttribute("cy",pa[1]);ca.style.display="";
  if(B){const pb=AN.map.P(B,ib),cb=$("#anpb");cb.setAttribute("cx",pb[0]);cb.setAttribute("cy",pb[1]);cb.style.display=""}
- const dt=B?(A.t[ia]-B.t[ia])/1000:null;$("#rha").innerHTML=hudCar(A,ia,"#ff4b40","Analizada",dt);if(B)$("#rhb").innerHTML=hudCar(B,ib,"#cfcfd6","Referencia",null);
- const {X,d0,d1}=AN.geo,l=$("#ancl");if(A.d[ia]>=d0&&A.d[ia]<=d1){l.setAttribute("x1",X(A.d[ia]));l.setAttribute("x2",X(A.d[ia]));l.style.display=""}else l.style.display="none";
- const gg=v=>v<0?"R":v==0?"N":v;$("#anr").innerHTML=`<span>${Math.round(A.d[ia])} m</span><span style="color:#ff6b62">${Math.round(A.v[ia])} km/h · ${gg(A.g[ia])}ª · A ${Math.round(A.th[ia])}% · F ${Math.round(A.br[ia])}%</span>${B?`<span style="color:#cfcfd6">${Math.round(B.v[ia])} km/h · ${gg(B.g[ia])}ª · A ${Math.round(B.th[ia])}% · F ${Math.round(B.br[ia])}%</span><span class="${dt>0?"bad":"ok"}">${dt>0?"+":"−"}${Math.abs(dt).toFixed(3)} s</span>`:""}`;
- if(AN.follow){const w=AN.fz||160;setView(pa[0]-w/2,pa[1]-w/2,w,w)}
- const tm=AN.tm;if(tm&&tm.cal){const L=AN.map.P({x:tm.L.map(p=>p[0]),z:tm.L.map(p=>p[1])},ia),Rr=AN.map.P({x:tm.R.map(p=>p[0]),z:tm.R.map(p=>p[1])},ia),w=Math.hypot(L[0]-Rr[0],L[1]-Rr[1])||1,dl=Math.hypot(pa[0]-L[0],pa[1]-L[1]);$("#rha .rhn").insertAdjacentHTML("afterend",`<div class="lat"><i style="left:${Math.max(0,Math.min(100,dl/w*100))}%"></i><span>${dl.toFixed(1)} m del borde izq. · ${(w-dl).toFixed(1)} m del der.</span></div>`)}};
+ if(!$("#hA"))hudBuild();const dt=B?(A.t[ia]-B.t[ia])/1000:null;hudSet("hA",A,ia,dt);if(B)hudSet("hB",B,ib,null);
+ chartCursor(ia);
+ const gg=v=>v<0?"R":v==0?"N":v;$("#anr").innerHTML=`<span>${Math.round(A.d[ia])} m</span><span style="color:#ff6b62">${Math.round(A.v[ia])} km/h · ${gg(A.g[ia])}ª</span>${B?`<span style="color:#ffd21f">${Math.round(B.v[ia])} km/h · ${gg(B.g[ia])}ª</span><span class="${dt>0?"bad":"ok"}">${dt>0?"+":"−"}${Math.abs(dt).toFixed(3)} s</span>`:""}`;
+ if(AN.follow){const w=AN.fz||70;setView(pa[0]-w/2,pa[1]-w/2,w,w)}
+ const tm=AN.tm,lt=$("#rha .lat");if(tm&&tm.cal&&lt){const L=AN.map.P({x:[tm.L[ia][0]],z:[tm.L[ia][1]]},0),Rr=AN.map.P({x:[tm.R[ia][0]],z:[tm.R[ia][1]]},0),w=Math.hypot(L[0]-Rr[0],L[1]-Rr[1])||1,dl=Math.hypot(pa[0]-L[0],pa[1]-L[1]);
+  lt.querySelector("i").style.left=Math.max(0,Math.min(100,dl/w*100))+"%";lt.querySelector("span").textContent=`${dl.toFixed(1)} m del borde izq. · ${(w-dl).toFixed(1)} m del der.`}};
 window.RP_view=function(){const m=AN.map;setView(m.mx,m.my,m.W,m.H)};
 let RPL=0;function RP_loop(ts){if(!AN.playing||page!="lap"){AN.playing=false;const b=$("#rpb");if(b)b.textContent="▶ Reproducir";return}
  if(RPL)AN.rt+=(ts-RPL)*AN.sp;RPL=ts;const end=AN.A.t[AN.A.t.length-1];if(AN.rt>=end){AN.rt=end;RP_frame();AN.playing=false;$("#rpb").textContent="▶ Reproducir";return}RP_frame();requestAnimationFrame(RP_loop)}
@@ -176,9 +209,10 @@ document.head.insertAdjacentHTML("beforeend",`<style>.gst.ansum{grid-template-co
 .ang{display:grid;grid-template-columns:minmax(280px,1fr) 1.7fr;gap:12px}@media(max-width:1000px){.ang{grid-template-columns:1fr}}.anms{width:100%;height:min(62vh,520px);display:block;background:#15301c;border-radius:6px}.anleg{display:flex;gap:12px;flex-wrap:wrap;font:11px ui-monospace,monospace;color:var(--m);margin-top:6px}.anleg i{display:inline-block;width:18px;height:4px;margin-right:5px;vertical-align:middle}
 .ancs{width:100%;display:block;touch-action:pan-y;user-select:none}.anrd{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;min-height:20px;margin-bottom:6px;color:var(--m)}.antb{width:100%}.antb td,.antb th{white-space:nowrap}
 .rpc{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.rps{background:#17171b;border:1px solid #2b2b31;color:#ccc;border-radius:14px;padding:4px 10px;font:12px ui-monospace,monospace;cursor:pointer}.rps.on{border-color:var(--r);color:#fff;background:#e1060033}.rpt{margin-left:auto;font-size:18px;color:#fff}
-#rpr{margin:2px 0 10px}.rph{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.rhc{border:1px solid;border-radius:8px;padding:6px 8px;background:#101013}.rhn{font:700 11px ui-monospace,monospace;display:flex;justify-content:space-between}
-.rhi{display:flex;align-items:center;gap:8px;margin-top:4px}.rpp{width:10px;height:46px;background:#0b0b0d;border:1px solid #2b2b31;border-radius:3px;display:flex;align-items:flex-end;overflow:hidden}.rpp i{display:block;width:100%}.rpw{width:46px;height:46px}
-.rhg{display:flex;flex-direction:column;line-height:1}.rhg b{font:700 28px ui-monospace,monospace;color:#fff}.rhg span{font:700 13px ui-monospace,monospace;color:#ddd}.rhg small{font-size:9px;color:var(--m)}
+#rpr{margin:2px 0 10px}.rph{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}@media(max-width:600px){.rph{grid-template-columns:1fr}}.rhc{border:1px solid var(--c);border-radius:8px;padding:6px 8px;background:#101013;color:var(--c)}.rhn{font:700 11px ui-monospace,monospace;display:flex;justify-content:space-between}.rspk{flex:1;min-width:50px;height:44px;background:#0b0b0d;border-radius:4px}.rbars{display:flex;gap:4px}.rbar{display:flex;flex-direction:column;align-items:center;font:700 9px ui-monospace,monospace;color:#bbb}.rbar em{font-style:normal;color:#fff}.rbar .rpp{height:38px;width:12px}
+.cax{font:9px ui-monospace,monospace;fill:#6d6d76}.cpn{font:10px ui-monospace,monospace;fill:#8d8d96;text-transform:uppercase;letter-spacing:1px}.chw{display:flex}.chax{flex:none}.chd{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px}.chd span{display:flex;gap:4px}.edau{display:flex;align-items:center;gap:6px;text-transform:none;margin:0;color:#ccc}.edau input{width:auto}
+.rhi{display:flex;align-items:center;gap:8px;margin-top:4px}.rpp{width:10px;height:46px;background:#0b0b0d;border:1px solid #2b2b31;border-radius:3px;display:flex;align-items:flex-end;overflow:hidden}.rpp i{display:block;width:100%}.rpw{width:64px;height:48px;flex:none}
+.rhg{display:flex;flex-direction:column;align-items:center;line-height:1;min-width:44px}.rhg b{font:800 30px ui-monospace,monospace;color:#fff}.rhg small{font:9px ui-monospace,monospace;color:var(--m)}.rhg span{font:700 16px ui-monospace,monospace;color:#fff}
 .edb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px;color:var(--m)}.edb label{display:flex;align-items:center;gap:6px;text-transform:none;margin:0}.edb input{width:90px}.edh{display:none;font-size:12px;line-height:1.5;color:#ccc;background:#17171b;border-radius:6px;padding:8px;width:100%}.edh.on{display:block}
 .lat{position:relative;height:6px;background:linear-gradient(90deg,#fff 0 3%,#2b2b31 3% 97%,#fff 97%);border-radius:3px;margin:6px 0 14px}.lat i{position:absolute;top:-3px;width:4px;height:12px;margin-left:-2px;background:#e10600;border-radius:2px}.lat span{position:absolute;top:8px;left:0;font:10px ui-monospace,monospace;color:var(--m);white-space:nowrap}
 .sgl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px}.sgl button{display:grid;grid-template-columns:70px 1fr 62px;align-items:center;gap:8px;background:none;border:0;border-bottom:1px solid #222;padding:6px 2px;color:#ccc;font:13px system-ui,sans-serif;cursor:pointer;text-align:left}.sgl button:hover{background:#17171b}
