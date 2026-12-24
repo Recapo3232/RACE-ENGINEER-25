@@ -410,3 +410,10 @@ sin red	no network
 inválida	invalid
 ¿Borrar todas las vueltas y trazados recibidos? Los tiempos ya pasados al Registro se conservan.	Delete all received laps and traces? Times already added to the Lap Times log are kept.
 🌐 ES	🌐 ES
+Con motor	Engine on
+Cargar audio	Load audio
+Cambiar audio	Change audio
+Analizando el audio del motor…	Analyzing the engine audio…
+Audio de motor cargado	Engine audio loaded
+No se pudo leer ese audio	Couldn't read that audio
+Motor a partir de una grabación, siguiendo las rpm, el acelerador y la marcha registrados	Engine from a recording, following the recorded rpm, throttle and gear
