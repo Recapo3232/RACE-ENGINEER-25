@@ -52,6 +52,7 @@ ipcMain.on("re", (e, cmd, a, b) => {
       case "start": tel.start(PORT); e.returnValue = ""; break;
       case "stop": tel.stop(); e.returnValue = ""; break;
       case "clearData": tel.store.clear(); e.returnValue = ""; break;
+      case "importLaps": e.returnValue = tel.store.importLaps(String(a || "")); break;
       case "version": e.returnValue = app.getVersion(); break;
       case "toast": try { new Notification({ title: "Race Engineer 25", body: String(a) }).show(); } catch (x) {} e.returnValue = ""; break;
       case "copy": clipboard.writeText(String(a || "")); e.returnValue = ""; break;

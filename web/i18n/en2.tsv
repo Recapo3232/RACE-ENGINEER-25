@@ -417,3 +417,12 @@ Analizando el audio del motor…	Analyzing the engine audio…
 Audio de motor cargado	Engine audio loaded
 No se pudo leer ese audio	Couldn't read that audio
 Motor a partir de una grabación, siguiendo las rpm, el acelerador y la marcha registrados	Engine from a recording, following the recorded rpm, throttle and gear
+♪ MÚSICA	♪ MUSIC
+♪ SIN MÚSICA	♪ NO MUSIC
+Volumen de la música	Music volume
+Música: «Press Start» · HSG Sound	Music: “Press Start” · HSG Sound
+Copia guardada (incluye bordes calibrados y # vueltas con telemetría)	Backup saved (includes calibrated edges and # laps with telemetry)
+# vueltas con telemetría importadas	# laps with telemetry imported
+Las vueltas con telemetría ya estaban importadas	The laps with telemetry were already imported
+No se pudieron importar las vueltas con telemetría	Couldn't import the laps with telemetry
+# circuitos calibrados importados	# calibrated circuits imported

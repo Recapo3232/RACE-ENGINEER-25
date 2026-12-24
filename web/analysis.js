@@ -86,8 +86,11 @@ const edgeG=(e,k,len)=>{const g=e[k+"g"];if(!g)return null;const N=Math.floor(le
  if(N>60){const px=2*x[N-1]-x[N-2],pz=2*z[N-1]-z[N-2],dx=x[0]-px,dz=z[0]-pz;if(Math.hypot(dx,dz)<12){const K=40;for(let k=1;k<=K;k++){const i=N-1-K+k,f=k/(K+1);x[i]+=dx*f;z[i]+=dz*f}}}
  return{x,z}};
 const _expAll=expAll;expAll=function(){const E={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("re25edge_"))E[k]=localStorage.getItem(k)}
- dl(`race-engineer-25_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:"RE25",ver:4,setups:H.map(pack),times:T,edges:E},null,1));toast("Copia guardada (incluye los bordes calibrados)")};
-const _imp=impFile;impFile=function(inp){const f=inp.files[0];if(f){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);let n=0;Object.entries(o.edges||{}).forEach(([k,v])=>{if(/^re25edge_-?\d+$/.test(k)){localStorage.setItem(k,v);n++}});if(n)setTimeout(()=>toast(n+" circuitos calibrados importados"),2600)}catch(e){}};r.readAsText(f)}_imp(inp)};
+ let tl=[],tt={};try{if(window.RE&&RE.laps){tl=(J(RE.laps("0"))||[]);const wt=tl.filter(l=>l.tr).slice(-150).map(l=>l.id);wt.forEach(id=>{const x=J(RE.trace(id));if(x)tt[id]=x});tl.forEach(l=>{if(!tt[l.id])l.tr=0})}}catch(e){}
+ dl(`race-engineer-25_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:"RE25",ver:5,setups:H.map(pack),times:T,edges:E,tlaps:tl,traces:tt}));toast(tl.length?`Copia guardada (incluye bordes calibrados y ${Object.keys(tt).length} vueltas con telemetría)`:"Copia guardada (incluye los bordes calibrados)")};
+const _imp=impFile;impFile=function(inp){const f=inp.files[0];if(f){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);let n=0;Object.entries(o.edges||{}).forEach(([k,v])=>{if(/^re25edge_-?\d+$/.test(k)){localStorage.setItem(k,v);n++}});if(n)setTimeout(()=>toast(n+" circuitos calibrados importados"),2600);
+  if(o.tlaps&&o.tlaps.length&&window.RE&&RE.importLaps){const k=+RE.importLaps(JSON.stringify({laps:o.tlaps,traces:o.traces||{}}));const mx=Math.max(...o.tlaps.map(l=>+l.ts||0));if(mx>+(localStorage.getItem("re25sync")||0))localStorage.setItem("re25sync",String(mx));
+   setTimeout(()=>toast(k>0?k+" vueltas con telemetría importadas":k==0?"Las vueltas con telemetría ya estaban importadas":"No se pudieron importar las vueltas con telemetría"),k>0?4800:4800);if(page=="lap")setTimeout(anRender,300)}}catch(e){}};r.readAsText(f)}_imp(inp)};
 window.AN_width=w=>{const e=getE(AN.track);e.w=w;setE(AN.track,e);anRender()};
 function trackModel(len){const e=getE(AN.track),N=AN.A.d.length;
  const gl=edgeG(e,"L",len),gr=edgeG(e,"R",len),LR=gl&&gr?[gl,gr]:e.L&&e.R&&trace(e.L)&&trace(e.R)?[resample(trace(e.L),len),resample(trace(e.R),len)]:null;

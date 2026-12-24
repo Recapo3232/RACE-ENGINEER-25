@@ -125,6 +125,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void start() { runOnUiThread(MainActivity.this::startReceiver); }
         @JavascriptInterface public void stop() { stopService(new Intent(MainActivity.this, TelemetryService.class)); }
         @JavascriptInterface public void clearData() { t().store.clear(); }
+        @JavascriptInterface public int importLaps(String json) { return t().store.importLaps(json); }
         @JavascriptInterface public String version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
         }

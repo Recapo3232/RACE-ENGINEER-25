@@ -34,6 +34,26 @@ class Store {
     } catch (e) {}
     return "[" + out.join(",") + "]";
   }
+  importLaps(json) {
+    try {
+      const o = JSON.parse(json), inp = o.laps || [], tr = o.traces || {};
+      let lines = [];
+      try { lines = fs.readFileSync(this.laps, "utf8").split("\n").filter(Boolean); } catch (e) {}
+      const ids = new Set(lines.map(l => { try { return JSON.parse(l).id; } catch (e) { return null; } }));
+      let n = 0;
+      for (const l of inp) {
+        if (!l || !/^[0-9a-z]+$/.test(l.id || "") || ids.has(l.id)) continue;
+        if (tr[l.id]) fs.writeFileSync(path.join(this.traces, l.id + ".json"), JSON.stringify(tr[l.id]), "utf8"); else l.tr = 0;
+        lines.push(JSON.stringify(l)); ids.add(l.id); n++;
+      }
+      if (!n) return 0;
+      const ts = s => { const m = s.match(/"ts":(\d+)/); return m ? +m[1] : 0; };
+      lines.sort((a, b) => ts(a) - ts(b));
+      fs.writeFileSync(this.laps, lines.join("\n") + "\n", "utf8");
+      this.prune();
+      return n;
+    } catch (e) { return -1; }
+  }
   trace(id) {
     if (!id || !/^[0-9a-z]+$/.test(id)) return "null";
     try { return fs.readFileSync(path.join(this.traces, id + ".json"), "utf8"); } catch (e) { return "null"; }

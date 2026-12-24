@@ -7,7 +7,11 @@ import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Guarda las vueltas recibidas en el almacenamiento interno de la app. */
 public class Store {
@@ -55,6 +59,58 @@ public class Store {
             } catch (Exception ignored) { }
         }
         return j.append(']').toString();
+    }
+
+    /** Importa vueltas (y sus trazados) de una copia de seguridad. Omite las que ya existen y deja el archivo ordenado por fecha. */
+    public synchronized int importLaps(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            JSONArray in = o.optJSONArray("laps");
+            JSONObject tr = o.optJSONObject("traces");
+            if (in == null) return 0;
+            ArrayList<String> lines = new ArrayList<>();
+            HashSet<String> ids = new HashSet<>();
+            if (laps.exists()) {
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(laps), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = r.readLine()) != null) {
+                        if (line.isEmpty()) continue;
+                        lines.add(line);
+                        try { ids.add(new JSONObject(line).optString("id")); } catch (Exception ignored) { }
+                    }
+                }
+            }
+            int n = 0;
+            for (int i = 0; i < in.length(); i++) {
+                JSONObject l = in.optJSONObject(i);
+                if (l == null) continue;
+                String id = l.optString("id");
+                if (!id.matches("[0-9a-z]+") || ids.contains(id)) continue;
+                Object t = tr != null ? tr.opt(id) : null;
+                if (t != null && t != JSONObject.NULL) {
+                    try (OutputStreamWriter w = new OutputStreamWriter(new FileOutputStream(new File(traces, id + ".json")), StandardCharsets.UTF_8)) {
+                        w.write(t.toString());
+                    }
+                } else l.put("tr", 0);
+                lines.add(l.toString());
+                ids.add(id);
+                n++;
+            }
+            if (n == 0) return 0;
+            lines.sort((x, y) -> Long.compare(tsOf(x), tsOf(y)));
+            try (OutputStreamWriter w = new OutputStreamWriter(new FileOutputStream(laps, false), StandardCharsets.UTF_8)) {
+                for (String l : lines) { w.write(l); w.write('\n'); }
+            }
+            prune();
+            return n;
+        } catch (Exception e) { return -1; }
+    }
+
+    private static long tsOf(String line) {
+        int i = line.indexOf("\"ts\":");
+        if (i < 0) return 0;
+        int e = line.indexOf(',', i);
+        try { return Long.parseLong(line.substring(i + 5, e < 0 ? line.length() - 1 : e)); } catch (Exception ex) { return 0; }
     }
 
     public synchronized String trace(String id) {
