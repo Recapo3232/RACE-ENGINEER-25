@@ -131,7 +131,7 @@ public class Telemetry {
         // muestra para el trazado de la vuelta (~10 por segundo)
         if (prevLapNum > 0 && lapDist >= 0.5f && driverStatus != 0 && (lastSampleTime < 0 || sTime - lastSampleTime >= 0.04f || sTime < lastSampleTime)) {
             lastSampleTime = sTime;
-            trace.add(Math.round(lapDist), speed, throttle, brake, gear, Math.round(posX * 10), Math.round(posZ * 10), curLapMs, steer, ers);
+            trace.add(Math.round(lapDist), speed, throttle, brake, gear, Math.round(posX * 10), Math.round(posZ * 10), curLapMs, steer, ers, rpm);
         }
     }
 
@@ -287,15 +287,15 @@ public class Telemetry {
         private final ArrayList<int[]> s = new ArrayList<>(2048);
         void clear() { s.clear(); }
         int size() { return s.size(); }
-        void add(int d, int v, int t, int br, int g, int x, int z, int m, int st, int e) {
+        void add(int d, int v, int t, int br, int g, int x, int z, int m, int st, int e, int r) {
             if (s.size() > 12000) return;
-            s.add(new int[]{d, v, t, br, g, x, z, m, st, e});
+            s.add(new int[]{d, v, t, br, g, x, z, m, st, e, r});
         }
         void rewind(int d) {
             while (!s.isEmpty() && s.get(s.size() - 1)[0] > d) s.remove(s.size() - 1);
         }
         String toJson() {
-            String[] keys = {"d", "v", "t", "b", "g", "x", "z", "m", "s", "e"};
+            String[] keys = {"d", "v", "t", "b", "g", "x", "z", "m", "s", "e", "r"};
             StringBuilder j = new StringBuilder(s.size() * 30);
             j.append('{');
             for (int k = 0; k < keys.length; k++) {

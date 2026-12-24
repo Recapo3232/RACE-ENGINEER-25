@@ -12,7 +12,7 @@ let AN={track:null,a:null,b:null,mode:"delta",zoom:null,cur:null,rot:0,sp:1,rt:0
 function allLaps(){return(J(RE.laps("0"))||[]).filter(l=>l.tr&&l.ms>0)}
 function trace(id){if(TC[id])return TC[id];const r=J(RE.trace(id));if(!r||!r.d||r.d.length<20)return null;
  const n=r.d.length,keep=[];let last=-1;for(let i=0;i<n;i++){if(r.d[i]>=0&&r.d[i]>last){keep.push(i);last=r.d[i]}}if(keep.length<20)return null;
- const C=k=>r[k]?keep.map(i=>r[k][i]):null,o={d:C("d"),v:C("v"),t:C("t"),b:C("b"),g:C("g"),x:C("x"),z:C("z"),m:C("m"),s:C("s"),e:C("e")};
+ const C=k=>r[k]?keep.map(i=>r[k][i]):null,o={d:C("d"),v:C("v"),t:C("t"),b:C("b"),g:C("g"),x:C("x"),z:C("z"),m:C("m"),s:C("s"),e:C("e"),r:C("r")};
  // tiempo en la vuelta: del juego si existe, si no integrado desde la velocidad
  if(!o.m||o.m[o.m.length-1]<=o.m[0]){o.m=[0];for(let i=1;i<o.d.length;i++){const v=Math.max(20,(o.v[i]+o.v[i-1])/2)/3.6;o.m.push(o.m[i-1]+(o.d[i]-o.d[i-1])/v*1000)}}
  return TC[id]=o}
@@ -62,7 +62,7 @@ function anRender(){const L=allLaps(),o=$("#anx");if(!L.length){o.innerHTML=`<di
  <div class="gst ansum"><div><b class="mono">${fmtT(la.ms)}</b><span>vuelta analizada</span></div><div><b class="mono">${lb?fmtT(lb.ms):"—"}</b><span>referencia</span></div><div><b class="mono ${lb?(la.ms<=lb.ms?"ok":"bad"):""}">${lb?(la.ms<=lb.ms?"−":"+")+(Math.abs(la.ms-lb.ms)/1000).toFixed(3):"—"}</b><span>diferencia</span></div>
  ${[0,1,2].map(k=>`<div><b class="mono">${sa?fmtT(sa[k+1]-sa[k]):"—"}</b><span>S${k+1}${sb&&sa?` <em class="${(sa[k+1]-sa[k])<=(sb[k+1]-sb[k])?"ok":"bad"}">${((sa[k+1]-sa[k])-(sb[k+1]-sb[k]))>0?"+":"−"}${(Math.abs((sa[k+1]-sa[k])-(sb[k+1]-sb[k]))/1000).toFixed(3)}</em>`:""}</span></div>`).join("")}</div>
  <div class="anzm">${[["Vuelta",null],...(sa?[["S1",dz(0)],["S2",dz(1)],["S3",dz(2)]]:[])].map(([n,z])=>`<button class="${JSON.stringify(z)==JSON.stringify(AN.zoom)?"on":""}" onclick='AN_set("zoom",${JSON.stringify(z)})'>${n}</button>`).join("")}<span class="anmd">${[["delta","Diferencia"],["speed","Velocidad"],["gear","Marcha"]].filter(m=>B||m[0]!="delta").map(m=>`<button class="${AN.mode==m[0]?"on":""}" onclick="AN_set('mode','${m[0]}')">${m[1]}</button>`).join("")}<button onclick="AN_set('rot',(AN.rot+90)%360)" title="Girar mapa">⟳</button></span></div>
- <div class="ang"><div class="card anmap"><div class="rpc"><button id="rpb" class="btn sm" onclick="RP_toggle()">${AN.playing?"❚❚ Pausa":"▶ Reproducir"}</button>${[.5,1,2,4].map(x=>`<button class="rps${AN.sp==x?" on":""}" onclick="AN.sp=${x};document.querySelectorAll('.rps').forEach(b=>b.classList.toggle('on',b.textContent=='${x}x'))">${x}x</button>`).join("")}<button class="rps${AN.follow?" on":""}" onclick="AN.follow=!AN.follow;anRender()" title="Cámara que sigue al auto">🎥 Seguir</button>${AN.follow?`<button class="rps" onclick="AN.fz=Math.max(25,(AN.fz||70)/1.4);RP_frame()">＋</button><button class="rps" onclick="AN.fz=Math.min(900,(AN.fz||70)*1.4);RP_frame()">－</button>`:""}<span id="rpt" class="mono rpt">0.000</span></div>
+ <div class="ang"><div class="card anmap"><div class="rpc"><button id="rpb" class="btn sm" onclick="RP_toggle()">${AN.playing?"❚❚ Pausa":"▶ Reproducir"}</button>${[.5,1,2,4].map(x=>`<button class="rps rpsp${AN.sp==x?" on":""}" onclick="AN.sp=${x};document.querySelectorAll('.rpsp').forEach(b=>b.classList.toggle('on',b.textContent=='${x}x'))">${x}x</button>`).join("")}<button class="rps${AN.follow?" on":""}" onclick="AN.follow=!AN.follow;anRender()" title="Cámara que sigue al auto">🎥 Seguir</button>${AN.follow?`<button class="rps" onclick="AN.fz=Math.max(25,(AN.fz||70)/1.4);RP_frame()">＋</button><button class="rps" onclick="AN.fz=Math.min(900,(AN.fz||70)*1.4);RP_frame()">－</button>`:""}${window.ENG?ENG.chips():""}<span id="rpt" class="mono rpt">0.000</span></div>
  <input type="range" id="rpr" class="rr" min="0" max="${Math.round(A.t[A.t.length-1])}" value="${Math.round(AN.rt||0)}" style="--p:0%" oninput="AN.rt=+this.value;RP_frame()">
  <div id="anm"></div><div id="edbw"></div><div class="anleg">${AN.mode=="delta"&&B?'<span><i style="background:#35e06b"></i>ganás tiempo</span><span><i style="background:#ff3b30"></i>perdés tiempo</span><span><i style="background:#cfcfd6"></i>referencia</span>':AN.mode=="speed"?'<span><i style="background:linear-gradient(90deg,#3aa0ff,#35e06b,#ffd21f,#ff3b30)"></i>lenta → rápida</span>':'<span>Color por marcha</span>'}</div></div>
  <div class="card"><div id="anr" class="anrd mono">Mové la barra de los gráficos para ver cada punto de la vuelta en el mapa.</div><div id="anc"></div></div></div>
@@ -175,10 +175,10 @@ function drawCharts(){const A=AN.A,B=AN.B,[d0,d1]=rng(),i0=at(A,d0),i1=at(A,d1),
  sv.addEventListener("pointerdown",e=>{if(e.pointerType=="mouse")mv(e)});sv.addEventListener("pointermove",e=>{if(e.pointerType=="mouse"&&e.buttons)mv(e)})}
 window.drawChartsG=()=>{drawCharts();RP_frame()};
 /* línea de cursor + desplazamiento de la ventana + valores */
-function chartCursor(ia){const G=AN.geo,A=AN.A,B=AN.B;if(!G)return;const x=G.X(A.d[ia]);let vx=AN.cfull?0:Math.max(0,Math.min(G.TW-G.PW,x-G.PW/2));G.vx=vx;
+function chartCursor(ia,dA,fa){const G=AN.geo,A=AN.A,B=AN.B;if(!G)return;if(dA==null){dA=A.d[ia];fa=ia}const x=G.X(dA),fb=B?fiD(B,dA):0;let vx=AN.cfull?0:Math.max(0,Math.min(G.TW-G.PW,x-G.PW/2));G.vx=vx;
  const sv=$("#ancs");sv.setAttribute("viewBox",`${vx} 0 ${G.PW} ${G.H}`);sv.querySelectorAll(".cpn").forEach(t=>t.setAttribute("x",vx+6));
  const l=$("#ancl");l.setAttribute("x1",x);l.setAttribute("x2",x);
- const fx=x+6>vx+G.PW-120?x-124:x+6,val=(k,R)=>k=="g"?(R.g[ia]<0?"R":R.g[ia]==0?"N":R.g[ia]):k=="e"?(R.e[ia]<0?"—":Math.round(R.e[ia])+"%"):Math.round(R[k][ia])+(k=="th"||k=="br"?"%":"");
+ const fx=x+6>vx+G.PW-120?x-124:x+6,val=(k,R)=>{const f=R===A?fa:fb,v=k=="g"?R.g[Math.round(f)]:lerpR(R,k,f);return k=="g"?(v<0?"R":v==0?"N":v):k=="e"?(R.e[Math.round(f)]<0?"—":Math.round(v)+"%"):Math.round(v)+(k=="th"||k=="br"?"%":"")};
  let t="";let y=4;G.panels.forEach(p=>{if(p.k!="delta"&&p.k!="v"&&p.k!="g"){t+=`<rect x="${fx}" y="${y+16}" width="118" height="${B?30:17}" rx="3" fill="#000000c0"/><text x="${fx+5}" y="${y+28}" style="font:11px ui-monospace,monospace;fill:${CH[p.k]}">Analizada: ${val(p.k,A)}</text>${B?`<text x="${fx+5}" y="${y+42}" style="font:11px ui-monospace,monospace;fill:${p.k=="e"?REFE:REF}">Referencia: ${val(p.k,B)}</text>`:""}`}y+=p.h+6});$("#anct").innerHTML=t}
 
 /* ---------- reproducción de la vuelta ---------- */
@@ -188,27 +188,33 @@ function hudBuild(){const mk=(id,col,name)=>`<div class="rhc" id="${id}" style="
  <div class="rbars">${[["T","#35e06b"],["B","#ff3b30"],...(AN.ers?[["ERS","#3aa0ff"]]:[])].map(([n,c])=>`<div class="rbar"><em>0</em><div class="rpp"><i style="background:${c}"></i></div><span>${n}</span></div>`).join("")}</div>
  <svg class="rpw" viewBox="-34 -28 68 50" overflow="visible" style="color:${col}">${WHEEL}</svg><div class="rhg"><b>N</b><small>KM/H</small><span>0</span></div></div></div>`;
  $("#rha").innerHTML=mk("hA","#ff4b40","Analizada");if($("#rhb"))$("#rhb").innerHTML=mk("hB","#ffd21f","Referencia")}
-function hudSet(id,R,i,dt,st){const h=$("#"+id);if(!h)return;const g=R.g[i]<0?"R":R.g[i]==0?"N":R.g[i];
- const bs=h.querySelectorAll(".rbar"),vals=[R.th[i],R.br[i],...(AN.ers?[R.e[i]<0?0:R.e[i]]:[])];bs.forEach((b,k)=>{b.firstChild.textContent=Math.round(vals[k]);b.querySelector("i").style.height=vals[k]+"%"});
- h.querySelector(".whg").setAttribute("transform",`rotate(${((st??R.st[i])||0)*1.1})`);h.querySelector(".rhg b").textContent=g;h.querySelector(".rhg span").textContent=Math.round(R.v[i]);
- const a=Math.max(0,i-60);let pt="",pb="";for(let k=a;k<=i;k++){const x=((k-a)/60*100).toFixed(1);pt+=x+","+(38-R.th[k]*.36).toFixed(1)+" ";pb+=x+","+(38-R.br[k]*.36).toFixed(1)+" "}h.querySelector(".spT").setAttribute("points",pt);h.querySelector(".spB").setAttribute("points",pb);
+function hudSet(id,R,i,dt,st,T,t){const h=$("#"+id);if(!h)return;const Z=(k,rk)=>{const v=T?rawAt(T,k,t):null;return v==null?R[rk][i]:v},gv=Z("g","g"),g=gv<0?"R":gv==0?"N":gv,th=Z("t","th"),br=Z("b","br"),sp=Z("v","v"),ev=AN.ers?Z("e","e"):0;
+ const bs=h.querySelectorAll(".rbar"),vals=[th,br,...(AN.ers?[ev<0?0:ev]:[])];bs.forEach((b,k)=>{b.firstChild.textContent=Math.round(vals[k]);b.querySelector("i").style.height=vals[k]+"%"});
+ h.querySelector(".whg").setAttribute("transform",`rotate(${((st??R.st[i])||0)*1.1})`);h.querySelector(".rhg b").textContent=g;h.querySelector(".rhg span").textContent=Math.round(sp);
+ let pt="",pb="";if(T&&T.m){for(let k=0;k<=60;k++){const tt=t-3000+k*50,x=(k/60*100).toFixed(1);pt+=x+","+(38-(tt<0?0:rawAt(T,"t",tt))*.36).toFixed(1)+" ";pb+=x+","+(38-(tt<0?0:rawAt(T,"b",tt))*.36).toFixed(1)+" "}}
+ else{const a=Math.max(0,i-60);for(let k=a;k<=i;k++){const x=((k-a)/60*100).toFixed(1);pt+=x+","+(38-R.th[k]*.36).toFixed(1)+" ";pb+=x+","+(38-R.br[k]*.36).toFixed(1)+" "}}h.querySelector(".spT").setAttribute("points",pt);h.querySelector(".spB").setAttribute("points",pb);
  const d=h.querySelector(".rdt");d.textContent=dt==null?"":(dt>0?"+":"−")+Math.abs(dt).toFixed(3);d.className="rdt "+(dt>0?"bad":"ok")}
 const lerpP=(R,t)=>{const i=idxT(R,t),h=Math.max(0,i-1),f=R.t[i]>R.t[h]?Math.max(0,Math.min(1,(t-R.t[h])/(R.t[i]-R.t[h]))):0,p=AN.map.P(R,h),q=AN.map.P(R,i);return[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]};
 /* volante: del registro original (cada 0,04 s), interpolado por tiempo, no de la grilla de 5 m */
+/* valores continuos: registro original interpolado por tiempo (mismo ritmo que la animación) */
+const rawAt=(T,k,t)=>{if(!T||!T[k]||!T.m)return null;const m=T.m;let lo=0,hi=m.length-1;if(t<=m[0])return T[k][0];if(t>=m[hi])return T[k][hi];while(hi-lo>1){const q=(lo+hi)>>1;if(m[q]<t)lo=q;else hi=q}const f=(t-m[lo])/((m[hi]-m[lo])||1);return k=="g"?(f<.5?T[k][lo]:T[k][hi]):T[k][lo]+(T[k][hi]-T[k][lo])*f};
+const fiT=(R,t)=>{const i=idxT(R,t),h=Math.max(0,i-1);return h+(R.t[i]>R.t[h]?Math.max(0,Math.min(1,(t-R.t[h])/(R.t[i]-R.t[h]))):0)},lerpR=(R,k,fi)=>{const h=Math.floor(fi),i=Math.min(R.d.length-1,h+1),f=fi-h;return R[k][h]+(R[k][i]-R[k][h])*f},fiD=(R,d)=>Math.max(0,Math.min(R.d.length-1,d/STEP));
+window.AN_raw=rawAt;
 const steerAt=(T,R,i,t)=>{if(T&&T.s&&T.m){let lo=0,hi=T.m.length-1;if(t<=T.m[0])return T.s[0];if(t>=T.m[hi])return T.s[hi];while(hi-lo>1){const m=(lo+hi)>>1;if(T.m[m]<t)lo=m;else hi=m}const f=(t-T.m[lo])/((T.m[hi]-T.m[lo])||1);return T.s[lo]+(T.s[hi]-T.s[lo])*f}return R.st[i]||0};
 window.RP_frame=function(){const A=AN.A,B=AN.B;if(!A||!$("#rpr"))return;const t=Math.max(0,Math.min(A.t[A.t.length-1],AN.rt||0));const ia=idxT(A,t),ib=B?idxT(B,t):0;AN._t=t;const cr=$("#ancr");if(cr&&document.activeElement!==cr)cr.value=Math.round(t);
  const r=$("#rpr");r.value=Math.round(t);r.style.setProperty("--p",(t/A.t[A.t.length-1]*100)+"%");$("#rpt").textContent=fmtT(t);
  const pa=lerpP(A,t),ca=$("#anpa");ca.setAttribute("cx",pa[0]);ca.setAttribute("cy",pa[1]);ca.style.display="";
  if(B){const pb=lerpP(B,t),cb=$("#anpb");cb.setAttribute("cx",pb[0]);cb.setAttribute("cy",pb[1]);cb.style.display=""}
- if(!$("#hA"))hudBuild();const dt=B?(A.t[ia]-B.t[ia])/1000:null;hudSet("hA",A,ia,dt,steerAt(AN.TA,A,ia,t));if(B)hudSet("hB",B,ib,null,steerAt(AN.TB,B,ib,t));
- chartCursor(ia);
+ if(!$("#hA"))hudBuild();const fa=fiT(A,t),dA=lerpR(A,"d",fa),dt=B?(t-lerpR(B,"t",fiD(B,dA)))/1000:null;hudSet("hA",A,ia,dt,steerAt(AN.TA,A,ia,t),AN.TA,t);if(B)hudSet("hB",B,ib,null,steerAt(AN.TB,B,ib,t),AN.TB,t);
+ chartCursor(ia,dA,fa);
+ if(window.ENG)ENG.frame(A,AN.TA,t,fa);
  const gg=v=>v<0?"R":v==0?"N":v;$("#anr").innerHTML=`<span>${Math.round(A.d[ia])} m</span><span style="color:#ff6b62">${Math.round(A.v[ia])} km/h · ${gg(A.g[ia])}ª</span>${B?`<span style="color:#ffd21f">${Math.round(B.v[ia])} km/h · ${gg(B.g[ia])}ª</span><span class="${dt>0?"bad":"ok"}">${dt>0?"+":"−"}${Math.abs(dt).toFixed(3)} s</span>`:""}`;
  if(AN.follow){const w=AN.fz||70;setView(pa[0]-w/2,pa[1]-w/2,w,w)}
  const mm=$("#mmd");if(mm){mm.setAttribute("cx",pa[0]);mm.setAttribute("cy",pa[1])}};
 window.RP_view=function(){const m=AN.map;setView(m.mx,m.my,m.W,m.H)};
-let RPL=0;function RP_loop(ts){if(!AN.playing||page!="lap"){AN.playing=false;const b=$("#rpb");if(b)b.textContent="▶ Reproducir";return}
- if(RPL)AN.rt+=(ts-RPL)*AN.sp;RPL=ts;const end=AN.A.t[AN.A.t.length-1];if(AN.rt>=end){AN.rt=end;RP_frame();AN.playing=false;$("#rpb").textContent="▶ Reproducir";return}RP_frame();requestAnimationFrame(RP_loop)}
-window.RP_toggle=function(){AN.playing=!AN.playing;const b=$("#rpb");if(b)b.textContent=AN.playing?"❚❚ Pausa":"▶ Reproducir";if(AN.playing){if(AN.rt>=AN.A.t[AN.A.t.length-1]-50)AN.rt=0;if(AN.zoom){AN.zoom=null;anRender();AN.playing=true;$("#rpb").textContent="❚❚ Pausa"}RPL=0;requestAnimationFrame(RP_loop)}};
+let RPL=0;function RP_loop(ts){if(!AN.playing||page!="lap"){AN.playing=false;if(window.ENG)ENG.playing(false);const b=$("#rpb");if(b)b.textContent="▶ Reproducir";return}
+ if(RPL)AN.rt+=(ts-RPL)*AN.sp;RPL=ts;const end=AN.A.t[AN.A.t.length-1];if(AN.rt>=end){AN.rt=end;RP_frame();AN.playing=false;if(window.ENG)ENG.playing(false);$("#rpb").textContent="▶ Reproducir";return}RP_frame();requestAnimationFrame(RP_loop)}
+window.RP_toggle=function(){AN.playing=!AN.playing;if(window.ENG)ENG.playing(AN.playing);const b=$("#rpb");if(b)b.textContent=AN.playing?"❚❚ Pausa":"▶ Reproducir";if(AN.playing){if(AN.rt>=AN.A.t[AN.A.t.length-1]-50)AN.rt=0;if(AN.zoom){AN.zoom=null;anRender();AN.playing=true;$("#rpb").textContent="❚❚ Pausa"}RPL=0;requestAnimationFrame(RP_loop)}};
 
 /* ---------- tiempo por curva ---------- */
 function segCard(A,B){const C=AN.C,len=AN.len;if(C.length<2)return"";const S=[];
