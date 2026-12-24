@@ -27,31 +27,35 @@ Object.assign(FX,{
  chime(){tone(1046.5,.16,"sine",.07);tone(1568,.26,"sine",.06,null,.08);tone(2093,.3,"sine",.025,null,.16)},
  del(){tone(520,.09,"triangle",.07,260);tone(300,.14,"triangle",.06,150,.08)},
  light(){tone(1046,.1,"sine",.07);tone(523,.16,"square",.03)},
+ mapOpen(n){noise(.5,180,.9,.16,2600);tone(55,.5,"sine",.22,110);tone(880,.35,"sine",.03,1760,.1);const k=Math.min(24,n||16);for(let i=0;i<k;i++)tone(700+i*55,.05,"triangle",.035,null,.32+i*.045)},
+ mapClose(){noise(.35,2400,.9,.12,200);tone(120,.3,"sine",.12,50)},
+ ping(){tone(1480,.32,"sine",.09,1320);tone(1480,.28,"sine",.03,1320,.13);tone(2960,.08,"sine",.02);noise(.015,6000,2,.04)},
  boom(){noise(.9,180,.7,.35,60);tone(60,.6,"sine",.25,32);noise(.25,3000,.6,.12,600)},
  set(on){FX.on=on;LS("re25snd",on?"1":"0");const c=ac();if(c)master.gain.setTargetAtTime(on?.9:0,c.currentTime,.03);if(!on&&ENG.cur){ENG.cur.stop();ENG.cur=null}else if(on&&window.AN&&AN.playing)ENG.playing(true);if(on)FX.toggle(true);document.querySelectorAll(".sndt").forEach(b=>b.innerHTML=sndLbl())}
 });
-const sndLbl=()=>FX.on?"🔊 SONIDO":"🔈 SILENCIO";
+const sndLbl=()=>{const t=FX.on?"🔊 SONIDO":"🔈 SILENCIO";return window.RE25_tr&&window.I18N&&I18N.lang=="en"?RE25_tr(t):t};
 
 /* ---------- motores (sintetizados a partir de rpm, acelerador, freno, marcha y velocidad) ----------
    Caracteres de referencia (onboards 2022–2025): Mercedes suave y lleno, casi sin petardeo al levantar;
-   Honda RBPT más áspero/metálico y con mucho petardeo en reducciones; Ferrari intermedio y más agudo;
-   McLaren usa el motor Mercedes, con escape y mapa propios: algo más brillante y con más "burbujeo" a medio acelerador. */
+   Honda RBPT más áspero/metálico y con mucho petardeo en reducciones; Ferrari intermedio; Renault áspero y "granulado".
+   Timbre grave: el sonido de estos V6 tiene el contenido de frecuencia general bajo y se nota cada pistón. */
 const TEAMS={
- fer:{n:"Ferrari",c:"#e8002d",half:.55,rough:.34,f1:[980,5,1.3],f2:[3150,5,1.6],bright:1.22,drive:2.3,pops:11,turbo:.8,seed:11},
- rbr:{n:"Red Bull",c:"#3671c6",half:.85,rough:.55,f1:[640,4,1.1],f2:[3700,6.5,2.2],bright:1.34,drive:3,pops:24,turbo:1.15,seed:23},
- mcl:{n:"McLaren",c:"#ff8000",half:.42,rough:.3,f1:[760,4.5,1.2],f2:[2750,4,1.4],bright:1.12,drive:1.9,pops:8,turbo:.95,seed:37},
- mer:{n:"Mercedes",c:"#27f4d2",half:.32,rough:.22,f1:[700,5,1.1],f2:[2400,3,1.2],bright:1,drive:1.6,pops:4,turbo:1,seed:41}};
+ mer:{n:"Mercedes",c:"#27f4d2",half:.45,low:.9,rough:.2,f1:[330,6,1],f2:[1150,3,1.4],bright:.9,drive:1.5,pops:4,turbo:.9,seed:41},
+ ren:{n:"Renault",c:"#ffd800",half:.8,low:1.1,rough:.42,f1:[290,7,.9],f2:[1350,5,1.6],bright:.95,drive:2.3,pops:12,turbo:1,seed:53},
+ fer:{n:"Ferrari",c:"#e8002d",half:.55,low:.8,rough:.28,f1:[380,6,1.1],f2:[1500,4,1.4],bright:1.05,drive:1.9,pops:9,turbo:.8,seed:11},
+ hon:{n:"Red Bull (Honda RBPT)",c:"#3671c6",half:.7,low:.85,rough:.4,f1:[350,5,1],f2:[1800,5,2],bright:1.1,drive:2.4,pops:20,turbo:1.1,seed:23}};
 function rnd(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return s/2147483647}}
 function Engine(key){const c=ac();if(!c)return null;const P=TEAMS[key],N=96,re=new Float32Array(N),im=new Float32Array(N),R=rnd(P.seed);
- for(let n=1;n<N;n++){let a;const k=n/6;if(n%6==0)a=1/Math.pow(k,.85);else if(n%3==0)a=P.half*.5/Math.pow(k+.5,.9);else if(n%2==0)a=P.rough*.32/Math.pow(k+.5,1);else a=P.rough*.2/Math.pow(k+.5,1.1);
-  if(n<3)a*=.35;a*=.7+R()*.6;const ph=R()*Math.PI*2;re[n]=a*Math.cos(ph);im[n]=a*Math.sin(ph)}
+ for(let n=1;n<N;n++){let a;const k=n/6;/* armónico n = orden n/2 del motor; 6,12,18… = encendido (orden 3,6,9) */
+  if(n%6==0)a=1/Math.pow(k,1.45);else if(n%3==0)a=P.half*.75/Math.pow(k+.4,1.35);else if(n<6)a=P.low*.55*(n==2?1:.7);else if(n%2==0)a=P.rough*.4/Math.pow(k+.5,1.5);else a=P.rough*.28/Math.pow(k+.5,1.6);
+  a*=.75+R()*.5;const ph=R()*Math.PI*2;re[n]=a*Math.cos(ph);im[n]=a*Math.sin(ph)}
  const wave=c.createPeriodicWave(re,im),out=c.createGain();out.gain.value=0;out.connect(master);
  const lp=c.createBiquadFilter();lp.type="lowpass";lp.Q.value=.8;lp.connect(out);
  const pk=(f,q,g)=>{const b=c.createBiquadFilter();b.type="peaking";b.frequency.value=f;b.Q.value=q;b.gain.value=g*4;return b};
  const fa=pk(P.f1[0],P.f1[2],P.f1[1]/1.5),fb=pk(P.f2[0],P.f2[2],P.f2[1]/1.5);fa.connect(fb);fb.connect(lp);
  const sh=c.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=i/1023.5-1;cv[i]=Math.tanh(P.drive*x)/Math.tanh(P.drive)}sh.curve=cv;sh.oversample="2x";sh.connect(fa);
  const pre=c.createGain();pre.gain.value=.5;pre.connect(sh);
- const o1=c.createOscillator(),o2=c.createOscillator(),g1=c.createGain(),g2=c.createGain();o1.setPeriodicWave(wave);o2.setPeriodicWave(wave);o2.detune.value=7;g1.gain.value=.5;g2.gain.value=.42;o1.connect(g1);o2.connect(g2);g1.connect(pre);g2.connect(pre);
+ const o1=c.createOscillator(),o2=c.createOscillator(),g1=c.createGain(),g2=c.createGain();o1.setPeriodicWave(wave);o2.setPeriodicWave(wave);o2.detune.value=3;g1.gain.value=.5;g2.gain.value=.42;o1.connect(g1);o2.connect(g2);g1.connect(pre);g2.connect(pre);
  // escape: ruido filtrado en la frecuencia de encendido y pulsado por cada explosión
  const ns=c.createBufferSource();ns.buffer=noiseBuf();ns.loop=true;const bn=c.createBiquadFilter();bn.type="bandpass";bn.Q.value=1.3;const ng=c.createGain();ng.gain.value=0;
  const fm=c.createOscillator();fm.type="sine";const fmd=c.createGain();fmd.gain.value=0;fm.connect(fmd);fmd.connect(ng.gain);ns.connect(bn);bn.connect(ng);ng.connect(sh);
@@ -63,12 +67,12 @@ function Engine(key){const c=ac();if(!c)return null;const P=TEAMS[key],N=96,re=n
  let lg=null,last=0,tgt=0,cutT=0;
  const E={key:key,
   set(rpm,thr,br,v,g){const t=c.currentTime,tc=.028;rpm=Math.max(3800,Math.min(13500,rpm));thr=Math.max(0,Math.min(1,thr));br=Math.max(0,Math.min(1,br));
-   const base=rpm/120;o1.frequency.setTargetAtTime(base,t,tc);o2.frequency.setTargetAtTime(base,t,tc);fm.frequency.setTargetAtTime(rpm/20,t,tc);bn.frequency.setTargetAtTime(rpm/10,t,tc);
-   const r=rpm/12000;pre.gain.setTargetAtTime(.3+thr*.6,t,.04);lp.frequency.setTargetAtTime(Math.min(16000,(1050+thr*4300+r*1700)*P.bright),t,.05);
+   const base=rpm/120;o1.frequency.setTargetAtTime(base,t,tc);o2.frequency.setTargetAtTime(base,t,tc);fm.frequency.setTargetAtTime(rpm/20,t,tc);bn.frequency.setTargetAtTime(rpm/20,t,tc);
+   const r=rpm/12000;pre.gain.setTargetAtTime(.3+thr*.6,t,.04);lp.frequency.setTargetAtTime(Math.min(9000,(620+thr*2300+r*1100)*P.bright),t,.05);
    tgt=.13*(.28+.72*Math.pow(thr,.8))*(.5+.5*r);if(t>cutT)out.gain.setTargetAtTime(tgt,t,.035);
-   const nb=.02+thr*.12*P.rough*2;ng.gain.setTargetAtTime(nb,t,.04);fmd.gain.setTargetAtTime(nb*.9,t,.04);
-   ot.frequency.setTargetAtTime(1900+thr*r*4200,t,.12);tg.gain.setTargetAtTime(thr*thr*r*.11*P.turbo,t,.1);
-   ok.frequency.setTargetAtTime(70+v*13.5,t,.05);kg.gain.setTargetAtTime((br>.15?.12:thr*.05)*Math.min(1,v/280),t,.06);
+   const nb=.015+thr*.1*P.rough*2;ng.gain.setTargetAtTime(nb,t,.04);fmd.gain.setTargetAtTime(nb*.9,t,.04);
+   ot.frequency.setTargetAtTime(1500+thr*r*3000,t,.12);tg.gain.setTargetAtTime(thr*thr*r*.05*P.turbo,t,.1);
+   ok.frequency.setTargetAtTime(60+v*9,t,.05);kg.gain.setTargetAtTime((br>.15?.07:thr*.03)*Math.min(1,v/280),t,.06);
    wg.gain.setTargetAtTime(.05*Math.pow(Math.min(1,v/330),2),t,.1);
    // petardeo al soltar el acelerador
    const now=performance.now(),dt=last?Math.min(.1,(now-last)/1000):0;last=now;
@@ -76,12 +80,12 @@ function Engine(key){const c=ac();if(!c)return null;const P=TEAMS[key],N=96,re=n
    if(lg!=null&&g!=lg&&g>0&&lg>0){if(g>lg){cutT=t+.035;out.gain.cancelScheduledValues(t);out.gain.setValueAtTime(tgt*.22,t);out.gain.setTargetAtTime(tgt,t+.03,.018);tone(150,.035,"square",.03)}
     else{const n=2+Math.round(P.pops/9+Math.random()*2);for(let i=0;i<n;i++)setTimeout(()=>E.pop(1.3),20+i*(35+Math.random()*40))}}
    lg=g},
-  pop(k){const s=(.1+Math.random()*.22)*.8;noise(.006+Math.random()*.022,900+Math.random()*2600,.7,s*(k||1)*(.6+P.pops/30),null,0,Math.random()<.5?"highpass":"bandpass");if(Math.random()<.4)tone(70+Math.random()*60,.05,"sine",s*.5)},
+  pop(k){const s=(.1+Math.random()*.22)*.8;noise(.008+Math.random()*.025,500+Math.random()*1500,.7,s*(k||1)*(.6+P.pops/30),null,0,Math.random()<.5?"highpass":"bandpass");if(Math.random()<.4)tone(70+Math.random()*60,.05,"sine",s*.5)},
   stop(){const t=c.currentTime;[out,wg].forEach(g=>{g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,.06)});setTimeout(()=>{[o1,o2,ns,fm,ot,ok,nw].forEach(s=>{try{s.stop()}catch(e){}});out.disconnect();wg.disconnect()},500)}};
  return E}
 
 const VG=[0,105,140,172,203,236,270,305,345];/* km/h a ~11.800 rpm por marcha (estimado para vueltas sin rpm registradas) */
-const ENG={sel:LS("re25eng")||"fer",cur:null,run:false,TEAMS,
+const ENG={sel:({rbr:"hon",mcl:"mer"})[LS("re25eng")]||(TEAMS[LS("re25eng")]||LS("re25eng")=="off"?LS("re25eng"):"mer"),cur:null,run:false,TEAMS,
  chips(){return`<span class="engs" title="Sonido sintetizado a partir de las rpm, el acelerador, el freno y la marcha registrados">${[["off","Sin motor","#55555c"],...Object.entries(TEAMS).map(([k,p])=>[k,p.n,p.c])].map(([k,n,col])=>`<button class="eng${ENG.sel==k?" on":""}" style="--tc:${col}" onclick="ENG.pick('${k}')"><i></i>${n}</button>`).join("")}</span>`},
  pick(k){ENG.sel=k;LS("re25eng",k);document.querySelectorAll(".eng").forEach(b=>b.classList.toggle("on",b.getAttribute("onclick").includes("'"+k+"'")));if(ENG.cur){ENG.cur.stop();ENG.cur=null}
   if(k!="off"){if(!FX.on)FX.set(true);if(window.AN&&AN.playing)ENG.playing(true);else ENG.demo(k)}else FX.tick()},
@@ -98,7 +102,7 @@ window.ENG=ENG;
 
 /* ---------- sonidos de la interfaz (delegados) ---------- */
 let lastSl=0;
-document.addEventListener("click",e=>{const b=e.target.closest("button,.cc,[onclick]");if(!b||b.closest("#intro")||b.classList.contains("eng")||b.classList.contains("sndt"))return;if(b.closest("nav"))return;
+document.addEventListener("click",e=>{const b=e.target.closest("button,.cc,[onclick]");if(!b||b.closest("#intro")||b.classList.contains("eng")||b.classList.contains("sndt"))return;const oc=b.getAttribute("onclick")||"";if(/selc|dpOpen|dpBack|cTog/.test(oc))return;if(b.closest("nav"))return;
  const tx=(b.textContent||"").toLowerCase();if(/borrar|eliminar/.test(tx))FX.del();else if(b.classList.contains("btn")&&!b.classList.contains("s"))FX.press();else FX.tick()},true);
 document.addEventListener("input",e=>{const r=e.target;if(r.type!="range")return;const n=performance.now();if(n-lastSl<38)return;lastSl=n;const p=(r.value-(r.min||0))/((r.max||100)-(r.min||0)||1);FX.slide(p)},true);
 document.addEventListener("change",e=>{const r=e.target;if(r.tagName=="SELECT")FX.tick();else if(r.type=="checkbox")FX.toggle(r.checked)},true);
@@ -106,10 +110,14 @@ document.addEventListener("change",e=>{const r=e.target;if(r.tagName=="SELECT")F
 const hookT=t=>{if(t._fx)return;t._fx=1;new MutationObserver(()=>{const n=performance.now();if(t.classList.contains("on")&&n-(t._ft||0)>250){t._ft=n;(/borrad|eliminad/i.test(t.textContent)?FX.del:FX.chime)()}}).observe(t,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["class"]})};
 {const t0=document.getElementById("toast");if(t0)hookT(t0);new MutationObserver(m=>{const t=document.getElementById("toast");if(t)hookT(t)}).observe(document.body,{childList:true})}
 
+/* ---------- Dominio de Pista: despliegue del mapa y selección de curvas ---------- */
+if(typeof dpOpen=="function"){const o=dpOpen;dpOpen=function(i){if(!(typeof DP!="undefined"&&DP.busy)){let n=16;try{n=CIRD[i].c.length}catch(e){}FX.mapOpen(n)}return o.apply(this,arguments)}}
+if(typeof dpBack=="function"){const o=dpBack;dpBack=function(){FX.mapClose();return o.apply(this,arguments)}}
+if(typeof selc=="function"){const o=selc;selc=function(){FX.ping();return o.apply(this,arguments)}}
 /* ---------- transición entre secciones ---------- */
 const _go=go;go=function(k){const prev=page;_go(k);addSnd();if(k===prev||!R[k])return;FX.whoosh();const m=$("#main");m.classList.remove("pgin");void m.offsetWidth;m.classList.add("pgin");
  const b=document.createElement("div");b.className="pgbar";document.body.appendChild(b);setTimeout(()=>b.remove(),700)};
-function addSnd(){const h=document.querySelector("#main .hud");if(h&&!h.querySelector(".sndt"))h.insertAdjacentHTML("beforeend",`<span class="sndt" onclick="FX.set(!FX.on)">${sndLbl()}</span>`)}
+function addSnd(){const h=document.querySelector("#main .hud");if(h&&!h.querySelector(".sndt"))h.insertAdjacentHTML("beforeend",`<span class="hbx">${window.I18N?`<span class="sndt lngt" onclick="I18N.set(I18N.lang=='en'?'es':'en')">${I18N.lbl()}</span>`:""}<span class="sndt" onclick="FX.set(!FX.on)">${sndLbl()}</span></span>`)}
 addSnd();
 
 /* ---------- intro y pantalla de inicio ---------- */
@@ -124,7 +132,7 @@ function intro(){if(window.RE25_NOINTRO)return;const lastI=+(LS("re25intro")||0)
  const o=document.createElement("div");o.id="intro";o.innerHTML=`<div class="igrid"></div><div class="ispd"></div>
  <div class="ilights">${[0,1,2,3,4].map(i=>`<div class="ipod"><i></i><i></i></div>`).join("")}</div><div class="ilogo">${LOGO}</div><div class="iflash"></div>
  <div class="istart"><div class="istbg">${st.svg}</div><div class="istc"><div class="islogo">${LOGO}</div><p class="isub">SETUPS · TELEMETRÍA · ANÁLISIS DE VUELTAS</p>
- <button class="igo">ENTRAR</button><div class="iopts"><button class="sndt" onclick="FX.set(!FX.on)">${sndLbl()}</button>${xb!=null?`<span class="ixb"><i style="background:${xb?"#35e06b":"#55555c"}"></i>XBOX ${xb?"CONECTADA":"SIN DATOS"}</span>`:""}</div>
+ <button class="igo">ENTRAR</button><div class="iopts">${window.I18N?`<span class="ilang">${[["es","ES"],["en","EN"]].map(([l,n])=>`<button data-l="${l}" class="${I18N.lang==l?"on":""}" onclick="I18N.set('${l}');FX.tick()">${n}</button>`).join("")}</span>`:""}<button class="sndt" onclick="FX.set(!FX.on)">${sndLbl()}</button>${xb!=null?`<span class="ixb"><i style="background:${xb?"#35e06b":"#55555c"}"></i>XBOX ${xb?"CONECTADA":"SIN DATOS"}</span>`:""}</div>
  ${st.name?`<p class="itn">${st.name}</p>`:""}</div></div><p class="iskip">Tocá para saltar</p>`;
  document.body.appendChild(o);document.documentElement.classList.add("noscr");
  let stage=0,eng=null,iv=null;
@@ -153,7 +161,7 @@ const css=`html.noscr,html.noscr body{overflow:hidden}
 @keyframes pgBar{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 nav button svg{transition:transform .2s cubic-bezier(.3,1.6,.5,1)}nav button:active svg{transform:scale(.86)}nav button.on svg{animation:navPop .38s cubic-bezier(.3,1.6,.5,1)}@keyframes navPop{0%{transform:scale(.7)}100%{transform:none}}
 .btn,.rps,.eng,.bzi{transition:transform .12s,box-shadow .2s,background .2s}.btn:active,.rps:active,.eng:active{transform:scale(.95)}
-.sndt{cursor:pointer;color:#e8e8ee;border:1px solid #2b2b31;border-radius:99px;padding:1px 9px;background:#141418;font:11px ui-monospace,monospace;letter-spacing:1px}
+.hbx{display:inline-flex;gap:6px}.ilang{display:inline-flex;border:1px solid #2b2b31;border-radius:99px;overflow:hidden}.ilang button{background:#141418;color:#8d8d96;border:0;padding:5px 12px;font:12px ui-monospace,monospace;letter-spacing:1px;cursor:pointer}.ilang button.on{background:#e10600;color:#fff}.sndt{cursor:pointer;color:#e8e8ee;border:1px solid #2b2b31;border-radius:99px;padding:1px 9px;background:#141418;font:11px ui-monospace,monospace;letter-spacing:1px}
 .engs{flex-basis:100%;order:20;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.eng{display:inline-flex;align-items:center;gap:6px;background:#141418;border:1px solid #2b2b31;color:#bdbdc6;border-radius:99px;padding:4px 11px;font:12px ui-monospace,monospace;cursor:pointer}.eng i{width:9px;height:9px;border-radius:50%;background:var(--tc);box-shadow:0 0 0 2px #0008}.eng.on{border-color:var(--tc);color:#fff;box-shadow:0 0 14px -2px var(--tc);background:#1b1b21}
 #intro{position:fixed;inset:0;z-index:1000;background:#050506;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:system-ui,Segoe UI,sans-serif;user-select:none;-webkit-tap-highlight-color:transparent}
 .igrid{position:absolute;inset:-50%;background:linear-gradient(#ffffff08 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,#ffffff08 1px,transparent 1px) 0 0/44px 44px;transform:perspective(500px) rotateX(62deg) translateY(10%);animation:grd 1.2s linear infinite;opacity:.0;transition:opacity 1s}

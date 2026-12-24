@@ -1,4 +1,4 @@
-name: Compilar APK
+name: Compilar APK y PC
 on:
   push:
     branches: [ main ]
@@ -24,4 +24,30 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release delete ultima -y --cleanup-tag || true
-          gh release create ultima RaceEngineer25.apk --title "Race Engineer 25 · versión ${{ github.run_number }}" --notes "Compilada automáticamente desde el commit ${{ github.sha }}. Descargá RaceEngineer25.apk desde el celular para instalarla." --latest
+          gh release create ultima RaceEngineer25.apk --title "Race Engineer 25 · versión ${{ github.run_number }}" --notes "Compilada automáticamente desde el commit ${{ github.sha }}. Celular: RaceEngineer25.apk. PC (Windows): RaceEngineer25-Setup.exe (instalador) o RaceEngineer25-win-x64.zip (sin instalar)." --latest
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Armar la app web
+        run: |
+          python tools/build_assets.py
+          mkdir desktop\app
+          copy app\src\main\assets\index.html desktop\app\index.html
+      - name: Compilar instalador
+        working-directory: desktop
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis zip --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with: { name: RaceEngineer25-PC, path: 'desktop/dist/RaceEngineer25-*' }
+      - name: Publicar en Releases
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release upload ultima desktop/dist/RaceEngineer25-Setup.exe desktop/dist/RaceEngineer25-win-x64.zip --clobber

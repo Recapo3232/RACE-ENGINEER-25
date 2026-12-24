@@ -29,7 +29,7 @@ td,th{padding:8px;border-bottom:1px solid var(--l);vertical-align:top}td.v{font-
 svg text{fill:#ccc;font-size:10px;font-family:ui-monospace,monospace}
 .hide{display:none}
 @media(max-width:760px){#app{padding:0 0 72px}nav,nav:hover{top:auto;bottom:0;width:100%;height:64px;display:flex;padding:0;border-right:0;border-top:1px solid var(--l)}nav button{justify-content:center;padding:0;border:0}nav button span{display:none}main{padding:14px}.flow{grid-template-columns:1fr}}
-</style></head><body>
+.tall{table-layout:auto;width:100%}.tall td{word-break:break-word}.tall .tdt,.tall .v,.tall .tse{white-space:nowrap;word-break:normal}.tall .tx{width:1%;padding-right:0}@media(max-width:600px){.tall td,.tall th{padding:7px 4px;font-size:13px}.tall .tse{font-size:12px}.tall .v{font-size:13px}.tall .tx .btn{padding:4px 8px}.tall th{font-size:11px}}</style></head><body>
 <div id="app"><nav id="nav"><h1><b>RACE</b> ENGINEER 25</h1></nav><main id="main"></main></div>
 <script>
 const TR=[
@@ -571,7 +571,7 @@ const DG=[
  ["lk_f","Bloquea las ruedas delanteras","Humo y planos en los delanteros al frenar fuerte.",[["bb",-2],["bp",-3]]],
  ["lk_r","Bloquea las traseras o se cruza al frenar","La cola se mueve en línea recta durante la frenada.",[["bb",2],["doff",5],["wr",1]]]]],
 ["Medio de curva",[
- ["sub_slow","Subvira en curvas lentas","En horquillas y curvas de 2.ª marcha el frente se lava.",[["af",-2],["ab",2],["fc",-.1],["rhf",-1]]],
+ ["sub_slow","Subvira en curvas lentas","En horquillas y curvas de 2.ª marcha el frente se lava.",[["af",-2],["ab",2],["cf",-.1],["rhf",-1]]],
  ["sub_fast","Subvira en curvas rápidas","En curvas de alta velocidad el coche no gira lo suficiente.",[["wf",3],["rhf",-1],["rhr",1]]],
  ["sob_slow","Sobrevira en curvas lentas","La cola se va en apoyo a baja velocidad.",[["ab",-2],["sr",-2],["af",1]]],
  ["sob_fast","Sobrevira en curvas rápidas","La cola se siente liviana en curvas de alta velocidad.",[["wr",3],["rhr",-1],["ab",-1],["cr",-.1]]]]],
@@ -586,7 +586,7 @@ const DG=[
  ["bott","Toca fondo o pierde carga en compresiones","Chispas y saltos en las zonas de compresión.",[["rhf",2],["rhr",2],["sf",3]]]]],
 ["Neumáticos",[
  ["hot_r","Recalienta los traseros","Los traseros pasan a rojo en tandas largas.",[["don",-10],["ab",-2],["tr",-.02],["prr",.4],["prl",.4]]],
- ["hot_f","Recalienta los delanteros","Los delanteros se sobrecalientan en apoyo.",[["af",-1],["tf",-.02],["pfr",.4],["pfl",.4],["fc",.1]]],
+ ["hot_f","Recalienta los delanteros","Los delanteros se sobrecalientan en apoyo.",[["af",-1],["tf",-.02],["pfr",.4],["pfl",.4],["cf",.1]]],
  ["cold","No calienta los neumáticos","Poco agarre por neumáticos fríos (pista fría o lluvia).",[["pfr",-.8],["pfl",-.8],["prr",-.6],["prl",-.6],["tf",.02],["tr",.02]]]]]];
 const DGM=Object.fromEntries(DG.flatMap(g=>g[1]).map(x=>[x[0],x]));
 let DGS=[],DGU=null;
@@ -714,7 +714,7 @@ function tRender(){const o=$("#tout");const L=T.filter(x=>x.tr==TF).sort((a,b)=>
  o.innerHTML=`<div class="gst tst"><div><b>${fmtT(best.ms)}</b><span>mejor vuelta${dry.length&&dry.length<L.length?" en seco":""}</span></div><div><b>${fmtT(last.ms)}</b><span>última</span></div><div><b class="${first.ms-best.ms>0?"ok":""}">${first.ms-best.ms>0?"−"+((first.ms-best.ms)/1000).toFixed(3):"0.000"}</b><span>mejora desde la primera</span></div><div><b>${L.length}</b><span>vueltas registradas</span></div></div>
  ${base.length>1?`<div class="card"><b>Evolución</b><div class="sub" style="margin:2px 0 6px">Cada punto es una vuelta registrada${dry.length&&dry.length<L.length?" en seco":""}, en orden. La línea verde marca tu mejor tiempo hasta ese momento.</div>${lchart([{n:"Vuelta registrada",c:"#e10600",p:pts,dots:1},{n:"Mejor hasta el momento",c:"#35e06b",p:pb,d:"5 4",w:1.6}],{xl:"Vuelta registrada n.º",yf})}</div>`:""}
  <div class="card"><b>Ranking de setups en ${CN[TF][0]}</b><table style="margin-top:8px"><tr><th>#</th><th>Setup</th><th>Mejor</th><th>Dif.</th><th>Vueltas</th><th></th></tr>${rk.map((x,k)=>{const hi=x.sid?H.findIndex(h=>h.id==x.sid):-1;return`<tr><td class="v">${k+1}</td><td>${esc(x.n)}<div class="sub" style="margin:0;font-size:12px">${SES[x.ses]} · ${WX[x.wx]}</div></td><td class="v">${fmtT(x.ms)}</td><td class="v ${k?"bad":"ok"}">${k?"+"+((x.ms-rk[0].ms)/1000).toFixed(3):"—"}</td><td class="v">${x.cnt}</td><td>${hi>=0?`<button class="btn sm s" onclick="ld(${hi})">Cargar</button>`:""}</td></tr>`}).join("")}</table></div>
- <div class="card"><b>Todas las vueltas</b><table style="margin-top:8px"><tr><th>Fecha</th><th>Tiempo</th><th>Setup</th><th>Sesión</th><th></th></tr>${[...L].reverse().map(x=>`<tr><td>${new Date(x.d).toLocaleDateString("es-AR")}</td><td class="v"${x.id==best.id?' style="color:#35e06b"':""}>${fmtT(x.ms)}</td><td>${esc(x.sid?(H.find(h=>h.id==x.sid)||{n:x.sn}).n:x.sn||"—")}${x.nt?`<div class="sub" style="margin:0;font-size:12px">${esc(x.nt)}</div>`:""}</td><td>${SES[x.ses]} · ${WX[x.wx]}</td><td><button class="btn sm s" onclick="tDel('${x.id}')">✕</button></td></tr>`).join("")}</table></div>${tOverview()}`}
+ <div class="card"><b>Todas las vueltas</b><table class="tall" style="margin-top:8px"><tr><th>Fecha</th><th>Tiempo</th><th>Setup</th><th>Sesión</th><th></th></tr>${[...L].reverse().map(x=>`<tr><td class="tdt">${new Date(x.d).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"2-digit"})}</td><td class="v"${x.id==best.id?' style="color:#35e06b"':""}>${fmtT(x.ms)}</td><td>${esc(x.sid?(H.find(h=>h.id==x.sid)||{n:x.sn}).n:x.sn||"—")}${x.nt?`<div class="sub" style="margin:0;font-size:12px">${esc(x.nt)}</div>`:""}</td><td class="tse">${SES[x.ses]}<div class="sub" style="margin:0;font-size:12px">${WX[x.wx]}</div></td><td class="tx"><button class="btn sm s" onclick="tDel('${x.id}')">✕</button></td></tr>`).join("")}</table></div>${tOverview()}`}
 function tOverview(){const by={};T.forEach(x=>{if(!by[x.tr]||x.ms<by[x.tr].ms)by[x.tr]=x});const k=Object.keys(by);if(!k.length)return"";
  return`<div class="card"><b>Tus mejores vueltas por circuito</b><div class="tov">${k.map(i=>`<button onclick="TF=${i};$('#ta').value=${i};$('#ta').onchange()"${i==TF?' class="on"':""}><span>${CN[i][0]}</span><b class="mono">${fmtT(by[i].ms)}</b></button>`).join("")}</div></div>`}
 ICO.tiem='<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/>';
