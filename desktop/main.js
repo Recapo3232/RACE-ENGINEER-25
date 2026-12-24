@@ -36,6 +36,10 @@ app.whenReady().then(() => {
   win.once("ready-to-show", () => win.show());
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
   win.loadFile(path.join(__dirname, "app", "index.html"));
+  if (process.env.RE25_SELFTEST) win.webContents.on("did-finish-load", () => setTimeout(async () => {
+    const r = await win.webContents.executeJavaScript(`(async()=>{document.querySelector('.igo')&&document.querySelector('.igo').click();await new Promise(r=>setTimeout(r,800));go('live');await new Promise(r=>setTimeout(r,600));return JSON.stringify({st:JSON.parse(RE.status()),laps:JSON.parse(RE.laps("0")).length,h2:document.querySelector('#main h2').textContent,txt:document.querySelector('#lvs').textContent.slice(0,160)})})()`);
+    console.log("SELFTEST " + r); await win.webContents.capturePage().then(i => fs.writeFileSync("/tmp/e.png", i.toPNG())); app.quit();
+  }, +process.env.RE25_SELFTEST));
 });
 app.on("window-all-closed", () => { if (tel) tel.stop(); app.quit(); });
 
