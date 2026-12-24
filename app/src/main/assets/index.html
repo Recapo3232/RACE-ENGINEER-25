@@ -1220,7 +1220,10 @@ const ENG={sel:old=="off"?"off":"on",cur:null,run:false,GR,
  demo(){const e=Engine();if(!e)return;let t0=performance.now();const iv=setInterval(()=>{const s=(performance.now()-t0)/1000;let rpm,thr=1,g=1;
   if(s<.15){rpm=7000;thr=.3}else if(s<.85){rpm=8000+(s-.15)/.7*4000;g=1}else if(s<1.6){rpm=9800+(s-.85)/.75*2200;g=2}else if(s<2.3){rpm=12000-(s-1.6)/.7*5000;thr=0;g=s<1.9?2:1}else{clearInterval(iv);e.stop();return}
   e.set(rpm,thr,0,40+s*90,g)},25)}};
-window.ENG=ENG;GR.init();
+/* sonido de motor desactivado: con la grabación disponible no se logró un resultado limpio */
+ENG.sel="off";ENG.chips=()=>"";ENG.playing=b=>{ENG.run=b};ENG.frame=()=>{};ENG.pick=()=>{};
+try{IDB("readwrite",st=>st.delete("motor")).catch(()=>{})}catch(e){}
+window.ENG=ENG;
 
 /* ---------- sonidos de la interfaz (delegados) ---------- */
 let lastSl=0;
@@ -1234,7 +1237,12 @@ const hookT=t=>{if(t._fx)return;t._fx=1;new MutationObserver(()=>{const n=perfor
 
 /* ---------- Dominio de Pista: despliegue del mapa y selección de curvas ---------- */
 if(typeof dpOpen=="function"){const o=dpOpen;dpOpen=function(i){if(!(typeof DP!="undefined"&&DP.busy)){let n=16;try{n=CIRD[i].c.length}catch(e){}FX.mapOpen(n)}return o.apply(this,arguments)}}
-if(typeof dpBack=="function"){const o=dpBack;dpBack=function(){FX.mapClose();return o.apply(this,arguments)}}
+/* red de seguridad: si una animación de entrada/salida queda a medias (ventana minimizada, cambio de tamaño, clic durante la transición), se restaura la lista */
+const dpFix=()=>{try{if(typeof DP!="undefined")DP.busy=0;document.querySelectorAll("body>.cc").forEach(x=>x.remove());const sel=$("#sel"),cv=$("#cv");if(sel&&cv&&!sel.classList.contains("hide")){const g=$("#cg");if(g)[...g.children].forEach(x=>{x.getAnimations().forEach(a=>a.cancel());x.style.opacity="";x.style.visibility="";x.style.transform=""})}
+ const hd=$("#hd");if(hd&&cv&&!cv.classList.contains("hide")){hd.style.visibility="";const P=$("#pg");if(P){P.getAnimations().forEach(a=>a.cancel());P.style.opacity=1}}}catch(e){}};
+if(typeof dpBack=="function"){const o=dpBack;dpBack=function(){if(typeof DP!="undefined"&&DP.busy)return;FX.mapClose();const t=setTimeout(dpFix,2200);return Promise.resolve(o.apply(this,arguments)).catch(()=>{}).finally(()=>{clearTimeout(t);dpFix()})}}
+if(typeof dpOpen=="function"){const o2=dpOpen;dpOpen=function(){if(typeof DP!="undefined"&&DP.busy)return;const t=setTimeout(dpFix,2600);return Promise.resolve(o2.apply(this,arguments)).catch(()=>{dpFix()}).finally(()=>clearTimeout(t))}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(dpFix,300)});addEventListener("resize",()=>{if(typeof DP!="undefined"&&DP.busy)setTimeout(dpFix,800)});
 if(typeof selc=="function"){const o=selc;selc=function(){FX.tick();return o.apply(this,arguments)}}
 /* ---------- transición entre secciones ---------- */
 const _go=go;go=function(k){const prev=page;_go(k);addSnd();if(k===prev||!R[k])return;FX.whoosh();const m=$("#main");m.classList.remove("pgin");void m.offsetWidth;m.classList.add("pgin");
@@ -1287,7 +1295,7 @@ function intro(){if(window.RE25_NOINTRO)return;const lastI=+(LS("re25intro")||0)
  <p class="itn">${st.name?st.name+" · ":""}Música: «Press Start» · HSG Sound</p></div></div><p class="iskip">Tocá para saltar</p>`;
  document.body.appendChild(o);document.documentElement.classList.add("noscr");
  let stage=0,eng=null,iv=null;
- const showStart=()=>{if(stage>=2)return;stage=2;T.forEach(clearTimeout);if(iv)clearInterval(iv);if(eng){eng.stop();eng=null}o.classList.add("s-start");trace();MUS.menu=true;MUS.load().then(()=>MUS.apply());const fb=()=>{if(o.isConnected&&stage==2)flyby()};if(GR.ready)setTimeout(fb,700);else GR.init().then(()=>setTimeout(fb,700))};
+ const showStart=()=>{if(stage>=2)return;stage=2;T.forEach(clearTimeout);if(iv)clearInterval(iv);if(eng){eng.stop();eng=null}o.classList.add("s-start");trace();MUS.menu=true;MUS.load().then(()=>MUS.apply());};
  const trace=()=>{const q=o.querySelector("#istq"),d=o.querySelector("#istd");if(!q)return;const L=q.getTotalLength();q.style.strokeDasharray=L;q.style.strokeDashoffset=L;q.getBoundingClientRect();q.style.transition="stroke-dashoffset 2.6s cubic-bezier(.6,0,.2,1)";q.style.strokeDashoffset=0;
   const P=[];for(let i=0;i<=400;i++){const p=q.getPointAtLength(i/400*L);P.push(p.x,p.y)}const dg=o.querySelector("#istg"),ip=o.querySelector(".ipulse"),lg=o.querySelector(".islogo");let env=0,avg=0;
   const t0=performance.now(),loop=n=>{if(!o.isConnected||stage>=3)return;const s=((n-t0)/9000)%1*400,i=Math.floor(s),f=s-i,x=P[2*i]+(P[2*i+2]-P[2*i])*f,y=P[2*i+1]+(P[2*i+3]-P[2*i+1])*f;d.setAttribute("cx",x);d.setAttribute("cy",y);if(dg){dg.setAttribute("cx",x);dg.setAttribute("cy",y)}
