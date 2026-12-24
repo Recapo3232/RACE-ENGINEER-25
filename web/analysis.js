@@ -157,19 +157,23 @@ function drawCharts(){const A=AN.A,B=AN.B,[d0,d1]=rng(),i0=at(A,d0),i1=at(A,d1),
  const win=AN.cfull?(d1-d0):Math.min(d1-d0,AN.cw),k=PW/win,TW=(d1-d0)*k,X=d=>(d-d0)*k;
  const panels=[];if(B)panels.push({k:"delta",n:"Diferencia (s)",h:64});panels.push({k:"v",n:"Velocidad (km/h)",h:96},{k:"th",n:"Acelerador (%)",h:58,lo:0,hi:100},{k:"br",n:"Freno (%)",h:58,lo:0,hi:100},{k:"st",n:"Volante",h:58,lo:-100,hi:100},{k:"g",n:"Marcha",h:52,lo:0,hi:8});
  if(AN.ers)panels.push({k:"e",n:"Batería ERS (%)",h:58,lo:0,hi:100});
+ /* alto de los gráficos: en pantalla ancha ocupan el mismo alto que la columna del mapa */
+ const HDR=17,GAP=8,base=panels.reduce((a,p)=>a+p.h+HDR+GAP,4)+16;try{const cd=host.closest(".card"),gr=cd&&cd.parentElement,oth=gr&&[...gr.children].find(c=>c!==cd&&c.classList.contains("card"));
+  if(oth&&window.ResizeObserver&&AN._roEl!==oth){if(AN._ro)AN._ro.disconnect();AN._roEl=oth;let lh=oth.offsetHeight,tm=0;AN._ro=new ResizeObserver(()=>{if(Math.abs(oth.offsetHeight-lh)<6)return;lh=oth.offsetHeight;clearTimeout(tm);tm=setTimeout(()=>{if(page=="lap"&&AN.A&&document.contains(oth))drawChartsG()},120)});AN._ro.observe(oth)}
+  if(oth&&getComputedStyle(gr).gridTemplateColumns.split(" ").length>1){const over=host.getBoundingClientRect().top-cd.getBoundingClientRect().top+90,avail=oth.offsetHeight-over;if(avail>base+30){const f=(avail-panels.length*(HDR+GAP)-20)/panels.reduce((a,p)=>a+p.h,0);panels.forEach(p=>p.h=Math.round(p.h*Math.min(f,2.6)))}}}catch(e){}
  let y=4,ax="",pl="";
- panels.forEach(p=>{const top=y,bot=y+p.h;let lo=p.lo,hi=p.hi,dv=[];
+ panels.forEach(p=>{const top=y+HDR,bot=top+p.h;p.pt=top;let lo=p.lo,hi=p.hi,dv=[];
   if(p.k=="delta"){for(let i=i0;i<=i1;i++)dv.push((A.t[i]-B.t[i])/1000);const m=Math.max(.05,...dv.map(Math.abs));lo=-m;hi=m}
   else if(lo==null){const all=A[p.k].slice(i0,i1+1).concat(B?B[p.k].slice(i0,i1+1):[]);lo=Math.max(0,Math.min(...all)-10);hi=Math.max(...all)+10}
   const Y=v=>bot-(v-lo)/(hi-lo||1)*p.h;
   ax+=`<text x="${LW-4}" y="${top+10}" text-anchor="end" class="cax">${p.k=="delta"?"+"+hi.toFixed(2):Math.round(hi)}</text><text x="${LW-4}" y="${bot-1}" text-anchor="end" class="cax">${p.k=="delta"?lo.toFixed(2):Math.round(lo)}</text>`;
-  pl+=`<rect x="0" y="${top}" width="${TW}" height="${p.h}" fill="#111115" stroke="#24242a"/>`;
-  const line=(R,key,col,w,fill)=>{let d="";for(let i=i0;i<=i1;i++){const v=R[key][i];d+=(i==i0?"M":"L")+X(R.d[i]).toFixed(1)+" "+Y(key=="e"&&v<0?0:v).toFixed(1)}return(fill?`<path d="${d}L${X(R.d[i1]).toFixed(1)} ${bot}L${X(R.d[i0]).toFixed(1)} ${bot}Z" fill="${col}" fill-opacity=".14"/>`:"")+`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`};
+  pl+=`<rect x="0" y="${top}" width="${TW}" height="${p.h}" fill="#08080a" stroke="#34343c"/>`;
+  const line=(R,key,col,w,fill)=>{let d="";for(let i=i0;i<=i1;i++){const v=R[key][i];d+=(i==i0?"M":"L")+X(R.d[i]).toFixed(1)+" "+Y(key=="e"&&v<0?0:v).toFixed(1)}return(fill?`<path d="${d}L${X(R.d[i1]).toFixed(1)} ${bot}L${X(R.d[i0]).toFixed(1)} ${bot}Z" fill="${col}" fill-opacity="${B?.06:.11}"/>`:"")+`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`};
   if(p.k=="delta"){let d="";for(let i=i0;i<=i1;i++)d+=(i==i0?"M":"L")+X(A.d[i]).toFixed(1)+" "+Y(dv[i-i0]).toFixed(1);
    pl+=`<clipPath id="cpu"><rect x="0" y="${top}" width="${TW}" height="${Y(0)-top}"/></clipPath><clipPath id="cpd"><rect x="0" y="${Y(0)}" width="${TW}" height="${bot-Y(0)}"/></clipPath><line x1="0" x2="${TW}" y1="${Y(0)}" y2="${Y(0)}" stroke="#555" stroke-dasharray="3 3"/><path d="${d}L${TW} ${Y(0)}L0 ${Y(0)}Z" fill="#ff3b30" fill-opacity=".25" clip-path="url(#cpu)"/><path d="${d}L${TW} ${Y(0)}L0 ${Y(0)}Z" fill="#35e06b" fill-opacity=".25" clip-path="url(#cpd)"/><path d="${d}" fill="none" stroke="#fff" stroke-width="1.4"/>`}
-  else{if(p.k=="st")pl+=`<line x1="0" x2="${TW}" y1="${Y(0)}" y2="${Y(0)}" stroke="#333"/>`;if(B)pl+=line(B,p.k,p.k=="e"?REFE:REF,1.4);pl+=line(A,p.k,CH[p.k],1.9,!B&&p.k!="g")}
-  pl+=`<text class="cpn" x="6" y="${top+12}" data-top="${top}">${p.n}</text>`;
-  y=bot+6});
+  else{if(p.k=="st")pl+=`<line x1="0" x2="${TW}" y1="${Y(0)}" y2="${Y(0)}" stroke="#333"/>`;if(B)pl+=line(B,p.k,p.k=="e"?REFE:REF,1.4);pl+=line(A,p.k,CH[p.k],1.9,p.k!="g")}
+  pl+=`<text class="cpn" x="6" y="${top-5}" data-top="${top}">${p.n}</text>`;
+  y=bot+GAP});
  const H=y+14;AN.C.forEach(c=>{if(c.d<d0||c.d>d1)return;pl+=`<line x1="${X(c.d)}" x2="${X(c.d)}" y1="4" y2="${H-18}" stroke="#e1060040"/><text x="${X(c.d)}" y="${H-4}" text-anchor="middle" style="font:700 10px ui-monospace,monospace;fill:#ff8a85">C${c.n}</text>`});
  host.innerHTML=`<div class="chd"><span class="sub" style="margin:0">${AN.cfull?"Vuelta completa":"Ventana de "+win+" m alrededor del auto"}</span><span><button class="rps${AN.cfull?"":" on"}" onclick="AN.cfull=false;drawChartsG()">Ventana</button><button class="rps${AN.cfull?" on":""}" onclick="AN.cfull=true;drawChartsG()">Vuelta completa</button>${AN.cfull?"":`<button class="rps" onclick="AN.cw=Math.max(150,AN.cw/1.5);drawChartsG()">＋</button><button class="rps" onclick="AN.cw=Math.min(3000,AN.cw*1.5);drawChartsG()">－</button>`}</span></div>
  <input type="range" id="ancr" class="rr" min="0" max="${Math.round(A.t[A.t.length-1])}" step="10" value="${Math.round(AN.rt||0)}" oninput="if(AN.playing)RP_toggle();AN.rt=+this.value;RP_frame()"><div class="chw"><svg width="${LW}" height="${H}" class="chax">${ax}</svg><svg id="ancs" class="ancs" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}">${pl}<line id="ancl" x1="0" x2="0" y1="4" y2="${H-18}" stroke="#fff" stroke-width="1"/><g id="anct"></g></svg></div>`;
@@ -182,7 +186,7 @@ function chartCursor(ia,dA,fa){const G=AN.geo,A=AN.A,B=AN.B;if(!G)return;if(dA==
  const sv=$("#ancs");sv.setAttribute("viewBox",`${vx} 0 ${G.PW} ${G.H}`);sv.querySelectorAll(".cpn").forEach(t=>t.setAttribute("x",vx+6));
  const l=$("#ancl");l.setAttribute("x1",x);l.setAttribute("x2",x);
  const fx=x+6>vx+G.PW-120?x-124:x+6,val=(k,R)=>{const f=R===A?fa:fb,v=k=="g"?R.g[Math.round(f)]:lerpR(R,k,f);return k=="g"?(v<0?"R":v==0?"N":v):k=="e"?(R.e[Math.round(f)]<0?"—":Math.round(v)+"%"):Math.round(v)+(k=="th"||k=="br"?"%":"")};
- let t="";let y=4;G.panels.forEach(p=>{if(p.k!="delta"&&p.k!="v"&&p.k!="g"){t+=`<rect x="${fx}" y="${y+16}" width="118" height="${B?30:17}" rx="3" fill="#000000c0"/><text x="${fx+5}" y="${y+28}" style="font:11px ui-monospace,monospace;fill:${CH[p.k]}">Analizada: ${val(p.k,A)}</text>${B?`<text x="${fx+5}" y="${y+42}" style="font:11px ui-monospace,monospace;fill:${p.k=="e"?REFE:REF}">Referencia: ${val(p.k,B)}</text>`:""}`}y+=p.h+6});$("#anct").innerHTML=t}
+ let t="";G.panels.forEach(p=>{if(p.k!="delta"&&p.k!="v"&&p.k!="g"){const y=p.pt;t+=`<rect x="${fx}" y="${y+4}" width="118" height="${B?30:17}" rx="3" fill="#000000c0"/><text x="${fx+5}" y="${y+16}" style="font:11px ui-monospace,monospace;fill:${CH[p.k]}">Analizada: ${val(p.k,A)}</text>${B?`<text x="${fx+5}" y="${y+30}" style="font:11px ui-monospace,monospace;fill:${p.k=="e"?REFE:REF}">Referencia: ${val(p.k,B)}</text>`:""}`}});$("#anct").innerHTML=t}
 
 /* ---------- reproducción de la vuelta ---------- */
 function idxT(R,t){let lo=0,hi=R.t.length-1;if(t<=R.t[0])return 0;if(t>=R.t[hi])return hi;while(hi-lo>1){const m=(lo+hi)>>1;if(R.t[m]<t)lo=m;else hi=m}return hi}
