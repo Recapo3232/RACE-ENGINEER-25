@@ -11,13 +11,13 @@ let AN={track:null,a:null,b:null,mode:"delta",zoom:null,cur:null,rot:0,sp:1,rt:0
 /* ---------- datos ---------- */
 function allLaps(){return(J(RE.laps("0"))||[]).filter(l=>l.tr&&l.ms>0)}
 function trace(id){if(TC[id])return TC[id];const r=J(RE.trace(id));if(!r||!r.d||r.d.length<20)return null;
- const n=r.d.length,keep=[];let last=-1;for(let i=0;i<n;i++){if(r.d[i]>last){keep.push(i);last=r.d[i]}}
+ const n=r.d.length,keep=[];let last=-1;for(let i=0;i<n;i++){if(r.d[i]>=0&&r.d[i]>last){keep.push(i);last=r.d[i]}}if(keep.length<20)return null;
  const C=k=>r[k]?keep.map(i=>r[k][i]):null,o={d:C("d"),v:C("v"),t:C("t"),b:C("b"),g:C("g"),x:C("x"),z:C("z"),m:C("m"),s:C("s"),e:C("e")};
  // tiempo en la vuelta: del juego si existe, si no integrado desde la velocidad
  if(!o.m||o.m[o.m.length-1]<=o.m[0]){o.m=[0];for(let i=1;i<o.d.length;i++){const v=Math.max(20,(o.v[i]+o.v[i-1])/2)/3.6;o.m.push(o.m[i-1]+(o.d[i]-o.d[i-1])/v*1000)}}
  return TC[id]=o}
 function resample(tr,len){const N=Math.floor(len/STEP)+1,out={d:[],t:[],v:[],th:[],br:[],g:[],x:[],z:[],st:[],e:[]};let j=0;
- for(let k=0;k<N;k++){const D=k*STEP;while(j<tr.d.length-2&&tr.d[j+1]<D)j++;const d0=tr.d[j],d1=tr.d[j+1]??d0,f=d1>d0?Math.max(0,Math.min(1,(D-d0)/(d1-d0))):0,L=(a)=>a?a[j]+(a[j+1]??a[j])*0+((a[j+1]??a[j])-a[j])*f:0;
+ for(let k=0;k<N;k++){const D=k*STEP;while(j<tr.d.length-2&&tr.d[j+1]<D)j++;const d0=tr.d[j],d1=tr.d[j+1]??d0,f=d1>d0?Math.max(j==0?-3:0,Math.min(1,(D-d0)/(d1-d0))):0,L=(a)=>a?a[j]+(a[j+1]??a[j])*0+((a[j+1]??a[j])-a[j])*f:0;
   out.d.push(D);out.t.push(L(tr.m));out.v.push(L(tr.v));out.th.push(L(tr.t));out.br.push(L(tr.b));out.g.push(f<.5?tr.g[j]:(tr.g[j+1]??tr.g[j]));out.x.push(L(tr.x)/10);out.z.push(L(tr.z)/10);out.st.push(L(tr.s));out.e.push(tr.e&&tr.e[j]>=0?L(tr.e):-1)}
  out.hasE=out.e.some(v=>v>=0);return out}
 function corners(track,len){const i=GT[track];if(i==null||!CIRD[i])return[];const d=CIRD[i],P=[];for(let k=0;k<d.p.length;k+=2)P.push([d.p[k],d.p[k+1]]);
@@ -76,11 +76,16 @@ window.AN=AN;window.anRender=()=>anRender();
 
 function rng(){const z=AN.zoom||[0,AN.len];return[Math.max(0,z[0]-60),Math.min(AN.len,z[1]+60)]}
 /* ---------- pista: bordes calibrados o aproximados ---------- */
-const EK=t=>"re25edge_"+t,getE=t=>{try{return JSON.parse(localStorage.getItem(EK(t))||"{}")}catch(e){return{}}},setE=(t,o)=>{try{localStorage.setItem(EK(t),JSON.stringify(o))}catch(e){}};
+const EK=t=>"re25edge_"+t,getE=t=>{let o={};try{o=JSON.parse(localStorage.getItem(EK(t))||"{}")}catch(e){}if(!o.Lg&&!o.L&&window.RE25_EDGES&&RE25_EDGES[t]){const b=RE25_EDGES[t];o={...b,...o,Lg:b.Lg,Rg:b.Rg,builtin:1}}return o},setE=(t,o)=>{try{localStorage.setItem(EK(t),JSON.stringify(o))}catch(e){}};
 /* la calibración guarda la geometría del borde (no la vuelta), así sobrevive aunque se borren las vueltas */
 window.AN_edge=(side)=>{const e=getE(AN.track);if(side=="clear"){setE(AN.track,{w:e.w});toast("Bordes de pista borrados")}else{const tr=trace(AN.a);if(!tr){toast("Esa vuelta no tiene trazado");return}
  const len=AN.len,R=resample(tr,len);e[side]=AN.a;e[side+"g"]={len,x:R.x.map(v=>Math.round(v*10)),z:R.z.map(v=>Math.round(v*10))};setE(AN.track,e);toast(side=="L"?"Borde izquierdo guardado":"Borde derecho guardado")}anRender()};
-const edgeG=(e,k,len)=>{const g=e[k+"g"];if(!g)return null;const N=Math.floor(len/STEP)+1,f=g.x.length/N;const x=[],z=[];for(let i=0;i<N;i++){const j=Math.min(g.x.length-1,Math.round(i*f));x.push(g.x[j]/10);z.push(g.z[j]/10)}return{x,z}};
+const edgeG=(e,k,len)=>{const g=e[k+"g"];if(!g)return null;const N=Math.floor(len/STEP)+1,f=g.x.length/N;let x=[],z=[];for(let i=0;i<N;i++){const j=Math.min(g.x.length-1,Math.round(i*f));x.push(g.x[j]/10);z.push(g.z[j]/10)}
+ /* saneo: un punto que se aparta más de 2 m de sus vecinos (típico al cruzar la línea) se reemplaza por la interpolación */
+ for(let it=0;it<3;it++)for(let i=0;i<N;i++){const m=i==0?[2*x[1]-x[2],2*z[1]-z[2]]:i==N-1?[2*x[N-2]-x[N-3],2*z[N-2]-z[N-3]]:[(x[i-1]+x[i+1])/2,(z[i-1]+z[i+1])/2];if(Math.hypot(x[i]-m[0],z[i]-m[1])>2){x[i]=m[0];z[i]=m[1]}}
+ /* cierre de la vuelta: el final del borde se empalma suavemente con el comienzo en la línea de meta */
+ if(N>60){const px=2*x[N-1]-x[N-2],pz=2*z[N-1]-z[N-2],dx=x[0]-px,dz=z[0]-pz;if(Math.hypot(dx,dz)<12){const K=40;for(let k=1;k<=K;k++){const i=N-1-K+k,f=k/(K+1);x[i]+=dx*f;z[i]+=dz*f}}}
+ return{x,z}};
 const _expAll=expAll;expAll=function(){const E={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("re25edge_"))E[k]=localStorage.getItem(k)}
  dl(`race-engineer-25_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:"RE25",ver:4,setups:H.map(pack),times:T,edges:E},null,1));toast("Copia guardada (incluye los bordes calibrados)")};
 const _imp=impFile;impFile=function(inp){const f=inp.files[0];if(f){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);let n=0;Object.entries(o.edges||{}).forEach(([k,v])=>{if(/^re25edge_-?\d+$/.test(k)){localStorage.setItem(k,v);n++}});if(n)setTimeout(()=>toast(n+" circuitos calibrados importados"),2600)}catch(e){}};r.readAsText(f)}_imp(inp)};
@@ -103,7 +108,7 @@ function trackModel(len){const e=getE(AN.track),N=AN.A.d.length;
 function autoFit(Lp,Rp,len){const N=Lp.length,ids=allLaps().filter(l=>l.track==AN.track).slice(-30).map(l=>l.id),RS=ids.map(id=>trace(id)).filter(Boolean).map(t=>resample(t,len));
  const eL=new Float32Array(N),eR=new Float32Array(N),HW=1.0;
  for(let i=0;i<N;i++){const ux=Lp[i][0]-Rp[i][0],uz=Lp[i][1]-Rp[i][1],w=Math.hypot(ux,uz)||1,nx=ux/w,nz=uz/w;
-  RS.forEach(R=>{if(i>=R.x.length)return;for(let k=-2;k<=2;k++){const j=i+k;if(j<0||j>=R.x.length)continue;const px=R.x[j]-Rp[i][0],pz=R.z[j]-Rp[i][1],lat=px*nx+pz*nz,along=Math.abs(px*nz-pz*nx);if(along>STEP*3)continue;
+  RS.forEach(R=>{if(i>=R.x.length)return;for(let k=-2;k<=2;k++){const j=i+k;if(j<0||j>=R.x.length)continue;const px=R.x[j]-Rp[i][0],pz=R.z[j]-Rp[i][1],lat=px*nx+pz*nz,along=Math.abs(px*nz-pz*nx);if(along>STEP*.75)continue;
    if(lat>w-HW)eL[i]=Math.max(eL[i],Math.min(6,lat-(w-HW)));if(lat<HW)eR[i]=Math.max(eR[i],Math.min(6,HW-lat))}})}
  const sm=a=>{const o=new Float32Array(N);for(let i=0;i<N;i++){let m=0;for(let k=-6;k<=6;k++)m=Math.max(m,a[(i+k+N)%N]*(1-Math.abs(k)/7));o[i]=m}return o};
  const aL=sm(eL),aR=sm(eR);let n=0;
@@ -117,7 +122,8 @@ function drawMap(){const A=AN.A,B=AN.B,[d0,d1]=rng(),i0=at(A,d0),i1=at(A,d1),r=A
  AN.map={mx:mx-pad,my:my-pad,W:Mx-mx+2*pad,H:My-my+2*pad,P};
  const path=(arr,a,b)=>{let d="";for(let i=a;i<=b;i++){const q=Q(arr[i]);d+=(i==a?"M":"L")+q[0].toFixed(2)+" "+q[1].toFixed(2)}return d};
  const full=!AN.zoom,a=i0,b=i1;let poly=path(tm.L,a,b);for(let i=b;i>=a;i--){const q=Q(tm.R[i]);poly+="L"+q[0].toFixed(2)+" "+q[1].toFixed(2)}if(full)poly+="Z";
- let s=`<svg viewBox="${AN.map.mx} ${AN.map.my} ${AN.map.W} ${AN.map.H}" class="anms" preserveAspectRatio="xMidYMid meet"><path d="${poly}" fill="#2b2b31" stroke="none"/>
+ const q4=(p,q,r_,t_)=>[p,q,r_,t_].map((v,k)=>(k?"L":"M")+Q(v)[0].toFixed(2)+" "+Q(v)[1].toFixed(2)).join("")+"Z",gap=full?`<path d="${q4(tm.L[b],tm.L[0],tm.R[0],tm.R[b])}" fill="#2b2b31" stroke="#2b2b31" stroke-width=".3"/>`:"";
+ let s=`<svg viewBox="${AN.map.mx} ${AN.map.my} ${AN.map.W} ${AN.map.H}" class="anms" preserveAspectRatio="xMidYMid meet"><path d="${poly}" fill="#2b2b31" stroke="none"/>${gap}
  <path d="${path(tm.L,a,b)}${full?"Z":""}" class="ane" fill="none" stroke="#e8e8ee"/><path d="${path(tm.R,a,b)}${full?"Z":""}" class="ane" fill="none" stroke="#e8e8ee"/>
  <path d="${path(tm.C,a,b)}" class="anc" fill="none" stroke="#7b7b85"/>`;
  if(B){let p="";for(let i=a;i<=b;i++){const q=P(B,i);p+=(i==a?"M":"L")+q[0].toFixed(2)+" "+q[1].toFixed(2)}s+=`<path d="${p}" id="lnB" fill="none" stroke="#cfcfd6" stroke-opacity=".8" stroke-linejoin="round"/>`}
@@ -135,7 +141,7 @@ function setView(x,y,w,h){const sv=$("#anm svg");if(!sv)return;sv.setAttribute("
  [["#anpa",3.4],["#anpb",2.8]].forEach(([k,r])=>{const c=$(k);if(c){c.setAttribute("r",Math.max(.75,r*u));c.setAttribute("stroke-width",.9*u)}});
  const A=AN.A,[d0,d1]=rng();let g="";const sw=u*3.2;AN.C.forEach(c=>{if(c.d<d0||c.d>d1)return;const i=at(A,c.d),p=AN.map.P(A,i),q=AN.map.P(A,Math.min(A.d.length-1,i+2)),tx=q[0]-p[0],ty=q[1]-p[1],tl=Math.hypot(tx,ty)||1;
   const off=Math.max(sw*4,(AN.tm.W||14)*.9),nx=-ty/tl*off,ny=tx/tl*off;g+=`<g transform="translate(${(p[0]+nx).toFixed(2)} ${(p[1]+ny).toFixed(2)})"><circle r="${sw*1.9}" fill="#0b0b0d" stroke="#e10600" stroke-width="${sw*.35}"/><text y="${sw*.75}" text-anchor="middle" style="font:700 ${sw*2}px ui-monospace,monospace;fill:#fff">${c.n}</text></g>`});$("#ancn").innerHTML=g}
-function edgeBar(){const e=getE(AN.track),tm=AN.tm;return`<div class="edb"><span class="${tm&&tm.cal?"ok":""}">${tm&&tm.cal?"✓ Bordes de pista calibrados":"Bordes aproximados"}</span>${tm&&!tm.cal?`<label>Ancho <input type="range" min="10" max="20" step="1" value="${e.w||14}" onchange="AN_width(+this.value)"> <b class="mono">${e.w||14} m</b></label>`:""}${tm&&tm.cal?`<label class="edau"><input type="checkbox" ${e.auto!==false?"checked":""} onchange="AN_auto(this.checked)"> Autoajustar bordes a mis vueltas${e.auto!==false&&AN.fitN?` (${Math.round(AN.fitN*STEP)} m corregidos)`:""}</label>`:""}<button class="rps" onclick="AN_edge('L')">Esta vuelta = borde izq.${e.L==AN.a?" ✓":""}</button><button class="rps" onclick="AN_edge('R')">Esta vuelta = borde der.${e.R==AN.a?" ✓":""}</button>${e.L||e.R?`<button class="rps" onclick="AN_edge('clear')">Borrar bordes</button>`:""}<button class="rps" onclick="$('#edh').classList.toggle('on')">?</button><div id="edh" class="edh">El juego envía la posición exacta del auto, pero no los límites de la pista. Sin calibrar, el asfalto se dibuja alrededor del promedio de tus vueltas con el ancho elegido: sirve para comparar trazadas entre vueltas, pero los bordes no son exactos. Para bordes reales, hacé una vuelta lenta con las ruedas de ese lado apoyadas sobre la línea blanca izquierda (sin pisar el piano ni salirte) y otra igual sobre la derecha. Pueden ser inválidas. La app compensa el medio ancho del auto. Marcá cada una acá. Se hace una sola vez por circuito.</div></div>`}
+function edgeBar(){const e=getE(AN.track),tm=AN.tm;return`<div class="edb"><span class="${tm&&tm.cal?"ok":""}">${tm&&tm.cal?(e.builtin&&!e.L?"✓ Bordes calibrados (incluidos en la app)":"✓ Bordes de pista calibrados"):"Bordes aproximados"}</span>${tm&&!tm.cal?`<label>Ancho <input type="range" min="10" max="20" step="1" value="${e.w||14}" onchange="AN_width(+this.value)"> <b class="mono">${e.w||14} m</b></label>`:""}${tm&&tm.cal?`<label class="edau"><input type="checkbox" ${e.auto!==false?"checked":""} onchange="AN_auto(this.checked)"> Autoajustar bordes a mis vueltas${e.auto!==false&&AN.fitN?` (${Math.round(AN.fitN*STEP)} m corregidos)`:""}</label>`:""}<button class="rps" onclick="AN_edge('L')">Esta vuelta = borde izq.${e.L==AN.a?" ✓":""}</button><button class="rps" onclick="AN_edge('R')">Esta vuelta = borde der.${e.R==AN.a?" ✓":""}</button>${e.L||e.R?`<button class="rps" onclick="AN_edge('clear')">Borrar bordes</button>`:""}<button class="rps" onclick="$('#edh').classList.toggle('on')">?</button><div id="edh" class="edh">El juego envía la posición exacta del auto, pero no los límites de la pista. Sin calibrar, el asfalto se dibuja alrededor del promedio de tus vueltas con el ancho elegido: sirve para comparar trazadas entre vueltas, pero los bordes no son exactos. Para bordes reales, hacé una vuelta lenta con las ruedas de ese lado apoyadas sobre la línea blanca izquierda (sin pisar el piano ni salirte) y otra igual sobre la derecha. Pueden ser inválidas. La app compensa el medio ancho del auto. Marcá cada una acá. Se hace una sola vez por circuito.</div></div>`}
 
 const CH={v:"#ffffff",th:"#35e06b",br:"#ff3b30",st:"#ff9f1c",g:"#9aa0ff",e:"#ffd21f"},REF="#ffd21f",REFE="#cfcfd6";
 function drawCharts(){const A=AN.A,B=AN.B,[d0,d1]=rng(),i0=at(A,d0),i1=at(A,d1),host=$("#anc"),VW=Math.max(300,host.clientWidth||700),LW=38,PW=VW-LW;
