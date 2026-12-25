@@ -391,8 +391,8 @@ Generá o cargá un setup actual para comparar.	Generate or load a current setup
 IP de la PC	PC IP
 Iniciar recepción	Start receiving
 Recepción detenida	Receiving stopped
-Si la IP de la PC cambia, actualizala en el juego. Conviene fijarla en el router (reserva de DHCP). Si Windows pregunta por el firewall, permití el acceso en redes privadas.	If the PC's IP changes, update it in the game. It's best to fix it in the router (DHCP reservation). If Windows asks about the firewall, allow access on private networks.
-Si la IP del celular cambia, actualizala en el juego. Conviene fijarla en el router (reserva de DHCP).	If the phone's IP changes, update it in the game. It's best to fix it in the router (DHCP reservation).
+Si la IP de la PC cambia, actualizala en el juego. Una posibilidad es fijarla en el router (reserva de DHCP). Si Windows pregunta por el firewall, permití el acceso en redes privadas.	If the PC's IP changes, update it in the game. One option is to fix it in the router (DHCP reservation). If Windows asks about the firewall, allow access on private networks.
+Si la IP del celular cambia, actualizala en el juego. Una posibilidad es fijarla en el router (reserva de DHCP).	If the phone's IP changes, update it in the game. One option is to fix it in the router (DHCP reservation).
 Sin datos hace # s (¿el juego está en pausa o en el menú?)	No data for # s (is the game paused or in a menu?)
 Esperando datos de la Xbox…	Waiting for data from the Xbox…
 Sin datos	No data
@@ -426,3 +426,19 @@ Copia guardada (incluye bordes calibrados y # vueltas con telemetría)	Backup sa
 Las vueltas con telemetría ya estaban importadas	The laps with telemetry were already imported
 No se pudieron importar las vueltas con telemetría	Couldn't import the laps with telemetry
 # circuitos calibrados importados	# calibrated circuits imported
+Conexión al Juego	Game Connection
+CONFIGURACIÓN EN EL JUEGO	SETUP IN THE GAME
+Todos los dispositivos deben estar conectados a la	All devices must be connected to the
+(la consola o la PC del juego pueden ir por cable).	(the console or gaming PC can be wired).
+Esperando datos del juego…	Waiting for data from the game…
+CONECTADO	CONNECTED
+SIN DATOS	NO DATA
+JUEGO CONECTADO	GAME CONNECTED
+JUEGO SIN DATOS	GAME NO DATA
+Recibe la telemetría de F# # desde el juego y guarda cada vuelta automáticamente.	Receives F# # telemetry from the game and saves every lap automatically.
+Conectá el juego en	Connect the game in
+Diferencia: +# s	Gap: +# s
+Diferencia: −# s	Gap: −# s
+Analizada: # km/h	Analyzed: # km/h
+Referencia: # km/h	Reference: # km/h
+Referencia: #	Reference: #
