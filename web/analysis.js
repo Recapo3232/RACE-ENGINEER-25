@@ -22,9 +22,22 @@ function resample(tr,len){const N=Math.floor(len/STEP)+1,out={d:[],t:[],v:[],th:
  /* antes de la primera muestra el tiempo se estima con la velocidad (la vuelta empieza en 0 en la línea) */
  for(let k=0;k<N&&out.d[k]<tr.d[0];k++)out.t[k]=Math.max(0,tr.m[0]-(tr.d[0]-out.d[k])/Math.max(1,(tr.v[0]||1)/3.6)*1000);
  out.hasE=out.e.some(v=>v>=0);return out}
-function corners(track,len){const i=GT[track];if(i==null||!CIRD[i])return[];const d=CIRD[i],P=[];for(let k=0;k<d.p.length;k+=2)P.push([d.p[k],d.p[k+1]]);
+function corners(track,len,R){const i=GT[track];if(i==null||!CIRD[i])return[];const d=CIRD[i],P=[];for(let k=0;k<d.p.length;k+=2)P.push([d.p[k],d.p[k+1]]);
  const cum=[0];for(let k=1;k<P.length;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));const tot=cum[cum.length-1]+Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1]);
- return d.c.map((c,k)=>({n:k+1,d:cum[c[2]]/tot*len}))}
+ const base=d.c.map((c,k)=>({n:k+1,d:cum[c[2]]/tot*len}));if(!R||!R.x||R.x.length<50)return base;
+ /* ajuste del dibujo del circuito sobre la trayectoria real (traslación, giro, escala y posible espejo, refinado por puntos más cercanos):
+    así cada curva cae donde realmente pasó el auto y no en una proporción del dibujo */
+ try{const N=R.x.length,W=[];for(let i=0;i<N;i++)W.push([R.x[i],R.z[i]]);const M=P.length,fr=P.map((_,k)=>cum[k]/tot);
+  const fit=(pairs,mir)=>{let mx=0,my=0,wx=0,wy=0;const n=pairs.length;pairs.forEach(([a,b])=>{const ax=a[0],ay=mir?-a[1]:a[1];mx+=ax;my+=ay;wx+=b[0];wy+=b[1]});mx/=n;my/=n;wx/=n;wy/=n;
+   let sxx=0,sxy=0,ss=0;pairs.forEach(([a,b])=>{const ax=a[0]-mx,ay=(mir?-a[1]:a[1])-my,bx=b[0]-wx,by=b[1]-wy;sxx+=ax*bx+ay*by;sxy+=ax*by-ay*bx;ss+=ax*ax+ay*ay});
+   const th=Math.atan2(sxy,sxx),sc=Math.hypot(sxx,sxy)/(ss||1),c=Math.cos(th),si=Math.sin(th);
+   return q=>{const ax=q[0]-mx,ay=(mir?-q[1]:q[1])-my;return[wx+sc*(ax*c-ay*si),wy+sc*(ax*si+ay*c)]}};
+  const near=(q,j0,win)=>{let bj=j0,bd=1e18;for(let o=-win;o<=win;o++){const j=((j0+o)%N+N)%N,dx=W[j][0]-q[0],dy=W[j][1]-q[1],dd=dx*dx+dy*dy;if(dd<bd){bd=dd;bj=j}}return[bj,bd]};
+  let best=null;for(const mir of [false,true]){let idx=fr.map(f=>Math.min(N-1,Math.round(f*(N-1)))),T=null,err=0;
+   for(let it=0;it<8;it++){T=fit(P.map((q,k)=>[q,W[idx[k]]]),mir);err=0;idx=P.map((q,k)=>{const[j,dd]=near(T(q),idx[k],Math.round(N*(it<3?.08:.03)));err+=dd;return j})}
+   if(!best||err<best.err)best={err,T,idx}}
+  const rms=Math.sqrt(best.err/M);if(rms>40)return base;
+  return d.c.map((c,k)=>{const j0=best.idx[c[2]],[j]=near(best.T(P[c[2]]),j0,Math.round(N*.02));return{n:k+1,d:R.d[j]}})}catch(e){return base}}
 const at=(R,D)=>Math.max(0,Math.min(R.d.length-1,Math.round(D/STEP)));
 
 /* ---------- análisis ---------- */
@@ -34,7 +47,7 @@ function brakeZones(R){const Z=[];let i=0;const n=R.d.length;
     let mi=e,mv=R.v[e];for(let k=e;k<Math.min(n,e+60);k++){if(R.v[k]<mv){mv=R.v[k];mi=k}if(R.th[k]>60&&k>e+3)break}
     let full=mi;while(full<n-1&&R.th[full]<90)full++;Z.push({s,e,mx,mi,mv,full,vin:R.v[s]});i=e}}i++}
  return Z}
-function analyze(A,B,len,track){const C=corners(track,len),Z=brakeZones(A);const out=[];
+function analyze(A,B,len,track){const C=AN.C&&AN.A===A?AN.C:corners(track,len,A),Z=brakeZones(A);const out=[];
  Z.forEach((z,k)=>{const D=A.d[z.s],c=C.reduce((b,c)=>!b||Math.abs(c.d-A.d[z.mi])<Math.abs(b.d-A.d[z.mi])?c:b,null),cn=c&&Math.abs(c.d-A.d[z.mi])<len*.04?c.n:null;
   const r={k:k+1,cn,d:D,vin:z.vin,mv:z.mv,mx:z.mx,full:A.d[z.full]};
   if(B){const zb=brakeZones(B).filter(q=>Math.abs(B.d[q.s]-D)<70).sort((p,q)=>Math.abs(B.d[p.s]-D)-Math.abs(B.d[q.s]-D))[0];if(zb){r.bd=B.d[zb.s]-D;r.bmv=zb.mv;r.bfull=B.d[zb.full]-A.d[z.full];
@@ -54,7 +67,7 @@ function anRender(){const L=allLaps(),o=$("#anx");if(!L.length){o.innerHTML=`<di
  const lab=l=>`${new Date(l.ts).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit"})} · ${STN(l.stype)} · V${l.lap} · ${fmtT(l.ms)}${l.inv?" ✕":""}${l.type!="fly"?" ("+(l.type=="out"?"salida":l.type=="in"?"entrada":"boxes")+")":""}${valid[0]&&l.id==valid[0].id?" ★":""}`;
  const la=TL.find(l=>l.id==AN.a),lb=TL.find(l=>l.id==AN.b);const len=la.tlen||lb&&lb.tlen||Math.max(...trace(la.id)?.d||[5000]);
  const ta=trace(la.id),tb=lb&&trace(lb.id);if(!ta){o.innerHTML=`<div class="card">No se pudo leer el trazado de esa vuelta.</div>`;return}
- const A=resample(ta,len),B=tb?resample(tb,len):null;AN.A=A;AN.B=B;AN.TA=ta;AN.TB=tb;AN.ers=A.hasE&&la.stype!=18;AN.la=la;AN.lb=lb;AN.len=len;AN.C=corners(AN.track,len);
+ const A=resample(ta,len),B=tb?resample(tb,len):null;AN.A=A;AN.B=B;AN.TA=ta;AN.TB=tb;AN.ers=A.hasE&&la.stype!=18;AN.la=la;AN.lb=lb;AN.len=len;AN.C=corners(AN.track,len,A);
  const sec=(l,R)=>l.s1&&l.s2?[0,l.s1,l.s1+l.s2,l.ms]:null,sa=sec(la),sb=lb&&sec(lb);
  const dz=s=>{const ms=[0,la.s1,la.s1+la.s2,la.ms];const f=t=>{let k=A.t.findIndex(x=>x>=t);return k<0?len:A.d[k]};return[f(ms[s]),f(ms[s+1])]};
  const rows=analyze(A,B,len,AN.track),tp=B?tips(rows):[];
@@ -72,7 +85,7 @@ function anRender(){const L=allLaps(),o=$("#anx");if(!L.length){o.innerHTML=`<di
  ${tp.length?`<div class="card gcard"><div class="gtt">DÓNDE ESTÁ EL TIEMPO</div><ul>${tp.join("")}</ul></div>`:""}${B?segCard(A,B):""}
  ${rows.length?`<div class="card bzk"><div class="gtt">ZONAS DE FRENADA <small>${rows.length} detectadas${B?" · comparadas con la referencia":""} · tocá una para verla</small></div><div class="bzl">${rows.map(r=>{const vt=Math.max(...rows.map(q=>q.vin)),a=r.mv/vt*100,b=r.vin/vt*100;return`<button class="bzi" onclick="AN_go(${r.d})"><span class="bzn">${r.cn?"C"+r.cn:"#"+r.k}</span><span class="bzm"><span class="bzt"><b>${Math.round(r.vin)}</b> → <b>${Math.round(r.mv)}</b> km/h <em>${Math.round(r.d)} m</em></span><span class="bzb"><i style="left:${a}%;width:${b-a}%"></i></span>${B?`<span class="bzr">${r.bd==null?"":Math.abs(r.bd)<5?"Mismo punto de frenada":r.bd>0?`<span class="bad">Frenás ${Math.round(r.bd)} m antes</span>`:`<span class="ok">Frenás ${Math.round(-r.bd)} m después</span>`}${r.bmv!=null?` · ref. ${Math.round(r.bmv)} km/h`:""}</span>`:""}</span>${B&&r.dt!=null?`<span class="bzd ${r.dt>0?"bad":"ok"}">${r.dt>0?"+":"−"}${Math.abs(r.dt).toFixed(2)}</span>`:""}</button>`}).join("")}</div></div>`:""}`;
  drawMap();$("#edbw").innerHTML=edgeBar();drawCharts();RP_frame()}
-window.AN_seg=(a,b)=>{if(AN.playing)RP_toggle();AN.zoom=[a,b];AN.cur=null;if(AN.A)AN.rt=AN.A.t[at(AN.A,a)];anRender();const m=$("#anm");m&&m.scrollIntoView({behavior:"smooth",block:"center"})};
+window.AN_corners=corners;window.AN_seg=(a,b,c)=>{if(AN.playing)RP_toggle();AN.zoom=[a,b];AN.cur=null;if(AN.A)AN.rt=AN.A.t[at(AN.A,c!=null?Math.max(a,c-180):a)];anRender();const m=$("#anm");m&&m.scrollIntoView({behavior:"smooth",block:"center"})};
 window.AN_set=(k,v)=>{AN[k]=v;if(k=="a"||k=="b"||k=="track")AN.rt=0;if(k=="track"){AN.a=null;AN.b=null;AN.zoom=null}if(k=="a"){AN.b=null;AN.zoom=null}if(k=="b"&&v===""&&AN.mode=="delta")AN.mode="speed";if(k=="b"&&v&&AN.mode!="delta")AN.mode="delta";AN.cur=null;anRender()};
 window.AN_go=d=>{if(AN.playing)RP_toggle();AN.rt=AN.A.t[at(AN.A,Math.max(0,d-80))];RP_frame();const m=$("#anm");m&&m.scrollIntoView({behavior:"smooth",block:"center"})};window.AN=AN;window.anRender=()=>anRender();
 
@@ -228,9 +241,9 @@ window.RP_toggle=function(){AN.playing=!AN.playing;if(window.ENG)ENG.playing(AN.
 
 /* ---------- tiempo por curva ---------- */
 function segCard(A,B){const C=AN.C,len=AN.len;if(C.length<2)return"";const S=[];
- for(let k=0;k<C.length;k++){const a=k==0?0:(C[k-1].d+C[k].d)/2,b=k==C.length-1?len:(C[k].d+C[k+1].d)/2,ia=at(A,a),ib=at(A,b),d0=k==0?0:(A.t[ia]-B.t[ia]);S.push({n:C[k].n,a,b,dt:((A.t[ib]-B.t[ib])-d0)/1000})}
+ for(let k=0;k<C.length;k++){const a=k==0?0:(C[k-1].d+C[k].d)/2,b=k==C.length-1?len:(C[k].d+C[k+1].d)/2,ia=at(A,a),ib=at(A,b),d0=k==0?0:(A.t[ia]-B.t[ia]);S.push({n:C[k].n,a,b,c:C[k].d,dt:((A.t[ib]-B.t[ib])-d0)/1000})}
  const mx=Math.max(.05,...S.map(x=>Math.abs(x.dt)));
- return`<div class="card"><b>Tiempo por curva</b><div class="sub" style="margin:2px 0 8px">Diferencia de la vuelta analizada contra la referencia en cada tramo. Tocá una curva para acercar el mapa y los gráficos.</div><div class="sgl">${S.map(x=>`<button onclick='AN_seg(${Math.round(x.a)},${Math.round(x.b)})'><span>Curva ${x.n}</span><i class="sgb"><em style="${x.dt>0?"left:50%":"right:50%"};width:${Math.abs(x.dt)/mx*50}%;background:${x.dt>0?"#ff3b30":"#35e06b"}"></em></i><b class="mono ${x.dt>0.005?"bad":x.dt<-0.005?"ok":""}">${x.dt>0?"+":"−"}${Math.abs(x.dt).toFixed(3)}</b></button>`).join("")}</div></div>`}
+ return`<div class="card"><b>Tiempo por curva</b><div class="sub" style="margin:2px 0 8px">Diferencia de la vuelta analizada contra la referencia en cada tramo. Tocá una curva para acercar el mapa y los gráficos.</div><div class="sgl">${S.map(x=>`<button onclick='AN_seg(${Math.round(x.a)},${Math.round(x.b)},${Math.round(x.c)})'><span>Curva ${x.n}</span><i class="sgb"><em style="${x.dt>0?"left:50%":"right:50%"};width:${Math.abs(x.dt)/mx*50}%;background:${x.dt>0?"#ff3b30":"#35e06b"}"></em></i><b class="mono ${x.dt>0.005?"bad":x.dt<-0.005?"ok":""}">${x.dt>0?"+":"−"}${Math.abs(x.dt).toFixed(3)}</b></button>`).join("")}</div></div>`}
 
 ICO.lap='<path d="M3 3v18h18"/><path d="M7 15l3-4 3 2 5-7"/><circle cx="18" cy="6" r="1.5"/>';
 const li=SEC.findIndex(x=>x[0]=="live");SEC.splice(li+1,0,["lap","Análisis de Vueltas"]);

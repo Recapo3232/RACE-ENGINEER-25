@@ -31,7 +31,7 @@ Object.assign(FX,{
  mapClose(){noise(.35,2400,.9,.12,200);tone(120,.3,"sine",.12,50)},
  ping(){tone(1480,.32,"sine",.09,1320);tone(1480,.28,"sine",.03,1320,.13);tone(2960,.08,"sine",.02);noise(.015,6000,2,.04)},
  boom(){noise(.9,180,.7,.35,60);tone(60,.6,"sine",.25,32);noise(.25,3000,.6,.12,600)},
- set(on){FX.on=on;LS("re25snd",on?"1":"0");const c=ac();if(c)master.gain.setTargetAtTime(on?.9:0,c.currentTime,.03);if(!on&&ENG.cur){ENG.cur.stop();ENG.cur=null}else if(on&&window.AN&&AN.playing)ENG.playing(true);if(on)FX.toggle(true);document.querySelectorAll(".sndt").forEach(b=>b.innerHTML=sndLbl())}
+ set(on){FX.on=on;LS("re25snd",on?"1":"0");const c=ac();if(c)master.gain.setTargetAtTime(on?.9:0,c.currentTime,.03);if(!on&&ENG.cur){ENG.cur.stop();ENG.cur=null}else if(on&&window.AN&&AN.playing)ENG.playing(true);if(on)FX.toggle(true);document.querySelectorAll(".sndx").forEach(b=>b.innerHTML=sndLbl())}
 });
 const sndLbl=()=>{const t=FX.on?"🔊 SONIDO":"🔈 SILENCIO";return window.RE25_tr&&window.I18N&&I18N.lang=="en"?RE25_tr(t):t};
 
@@ -115,7 +115,7 @@ if(typeof selc=="function"){const o=selc;selc=function(){FX.tick();return o.appl
 /* ---------- transición entre secciones ---------- */
 const _go=go;go=function(k){const prev=page;_go(k);addSnd();if(k===prev||!R[k])return;FX.whoosh();const m=$("#main");m.classList.remove("pgin");void m.offsetWidth;m.classList.add("pgin");
  const b=document.createElement("div");b.className="pgbar";document.body.appendChild(b);setTimeout(()=>b.remove(),700)};
-function addSnd(){const h=document.querySelector("#main .hud");if(h&&!h.querySelector(".sndt"))h.insertAdjacentHTML("beforeend",`<span class="hbx">${window.I18N?`<span class="sndt lngt" onclick="I18N.set(I18N.lang=='en'?'es':'en')">${I18N.lbl()}</span>`:""}<span class="sndt" onclick="FX.set(!FX.on)">${sndLbl()}</span>${musCtl()}</span>`)}
+function addSnd(){const h=document.querySelector("#main .hud");if(h&&!h.querySelector(".sndt"))h.insertAdjacentHTML("beforeend",`<span class="hbx">${window.I18N?`<span class="sndt lngt" onclick="I18N.set(I18N.lang=='en'?'es':'en')">${I18N.lbl()}</span>`:""}<span class="sndt sndx" onclick="FX.set(!FX.on)">${sndLbl()}</span>${musCtl()}</span>`)}
 
 /* ---------- música ("Press Start" · HSG Sound, libre de derechos) ---------- */
 const MUS={on:LS("re25mus")!=="0",vol:LS("re25musv")!=null?+LS("re25musv"):.35,buf:null,src:null,g:null,an:null,menu:false,duck:1,loading:null,
@@ -159,7 +159,7 @@ function intro(){if(window.RE25_NOINTRO)return;const lastI=+(LS("re25intro")||0)
  const o=document.createElement("div");o.id="intro";o.innerHTML=`<div class="igrid"></div><div class="ispd"></div>
  <div class="ilights">${[0,1,2,3,4].map(i=>`<div class="ipod"><i></i><i></i></div>`).join("")}</div><div class="ilogo">${LOGO}</div><div class="iflash"></div><div class="ipulse"></div>
  <div class="istart"><div class="istbg">${st.svg}</div><div class="istc"><div class="islogo">${LOGO}</div><p class="isub">SETUPS · TELEMETRÍA · ANÁLISIS DE VUELTAS</p>
- <span class="igwrap"><button class="igo">ENTRAR</button></span><div class="iopts">${window.I18N?`<span class="ilang">${[["es","ES"],["en","EN"]].map(([l,n])=>`<button data-l="${l}" class="${I18N.lang==l?"on":""}" onclick="I18N.set('${l}');FX.tick()">${n}</button>`).join("")}</span>`:""}<button class="sndt" onclick="FX.set(!FX.on)">${sndLbl()}</button>${musCtl()}${xb!=null?`<span class="ixb"><i style="background:${xb?"#35e06b":"#55555c"}"></i>JUEGO ${xb?"CONECTADO":"SIN DATOS"}</span>`:""}</div>
+ <span class="igwrap"><button class="igo">ENTRAR</button></span><div class="iopts">${window.I18N?`<span class="ilang">${[["es","ES"],["en","EN"]].map(([l,n])=>`<button data-l="${l}" class="${I18N.lang==l?"on":""}" onclick="I18N.set('${l}');FX.tick()">${n}</button>`).join("")}</span>`:""}<button class="sndt sndx" onclick="FX.set(!FX.on)">${sndLbl()}</button>${musCtl()}${xb!=null?`<span class="ixb"><i style="background:${xb?"#35e06b":"#55555c"}"></i>JUEGO ${xb?"CONECTADO":"SIN DATOS"}</span>`:""}</div>
  <p class="itn">${st.name?st.name+" · ":""}Música: «Press Start» · HSG Sound</p></div></div><p class="iskip">Tocá para saltar</p>`;
  document.body.appendChild(o);document.documentElement.classList.add("noscr");
  let stage=0,eng=null,iv=null;
